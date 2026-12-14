@@ -10,6 +10,11 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.util.TypedValue
+import android.view.View
+import android.widget.ArrayAdapter
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ListView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
@@ -17,6 +22,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.button.MaterialButton
 
 class MainActivity : AppCompatActivity() {
@@ -35,7 +41,7 @@ class MainActivity : AppCompatActivity() {
                     .putExtra(TranslateService.EXTRA_DATA, r.data)
                 ContextCompat.startForegroundService(this, i)
                 status.postDelayed({ refresh() }, 400)
-                Toast.makeText(this, "چالاک کرا ✓ ئێستا ڤیدیۆکەت بکەرەوە و CC هەڵبکە", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "چالاک کرا ✓ ئێستا ڤیدیۆکەت بکەرەوە و سەبتایتڵ (CC) هەڵبکە", Toast.LENGTH_LONG).show()
                 moveTaskToBack(true)
             } else {
                 Toast.makeText(this, "پێویستە ڕێگە بە خوێندنەوەی شاشە بدەیت", Toast.LENGTH_LONG).show()
@@ -54,26 +60,42 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "ناچالاک کرا", Toast.LENGTH_SHORT).show()
         }
 
-        val btnScript = findViewById<MaterialButton>(R.id.btnScript)
-        btnScript.text = Scripts.label(Prefs.script(this))
-        btnScript.setOnClickListener {
-            val cur = Scripts.ids.indexOf(Prefs.script(this)).coerceAtLeast(0)
-            AlertDialog.Builder(this)
-                .setTitle("زمانی سەبتایتڵ هەڵبژێرە")
-                .setSingleChoiceItems(Scripts.labels.toTypedArray(), cur) { d, which ->
-                    Prefs.setScript(this, Scripts.ids[which])
-                    btnScript.text = Scripts.labels[which]
-                    d.dismiss()
-                }
-                .setNegativeButton("داخستن", null)
-                .show()
+        val btnFrom = findViewById<MaterialButton>(R.id.btnFrom)
+        val btnTo = findViewById<MaterialButton>(R.id.btnTo)
+        fun showLangs() {
+            btnFrom.text = Languages.find(Prefs.src(this)).ku
+            btnTo.text = Languages.find(Prefs.dst(this)).ku
+        }
+        showLangs()
+        btnFrom.setOnClickListener {
+            pickLanguage("زمانی سەبتایتڵ هەڵبژێرە", Languages.sources) {
+                Prefs.setSrc(this, it.code)
+                showLangs()
+            }
+        }
+        btnTo.setOnClickListener {
+            pickLanguage("وەرگێڕان بۆ چ زمانێک؟", Languages.targets) {
+                Prefs.setDst(this, it.code)
+                showLangs()
+            }
+        }
+        findViewById<View>(R.id.btnSwap).setOnClickListener {
+            val src = Prefs.src(this)
+            val dst = Prefs.dst(this)
+            if (src == Lang.AUTO_CODE) {
+                Toast.makeText(this, "سەرەتا زمانی سەبتایتڵ دیاری بکە (نەک خۆکار)", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            Prefs.setSrc(this, dst)
+            Prefs.setDst(this, src)
+            showLangs()
         }
 
         val sizeLabel = findViewById<TextView>(R.id.sizeLabel)
         val sample = findViewById<TextView>(R.id.sample)
         val sizeBar = findViewById<SeekBar>(R.id.sizeBar)
         fun applySize(v: Int) {
-            sizeLabel.text = "قەبارەی نووسینی کوردی: $v"
+            sizeLabel.text = "قەبارەی نووسینی وەرگێڕان: $v"
             sample.setTextSize(TypedValue.COMPLEX_UNIT_SP, v.toFloat())
         }
         sizeBar.progress = Prefs.textSize(this) - 14
@@ -95,6 +117,39 @@ class MainActivity : AppCompatActivity() {
             Prefs.setRegion(this, p + 20)
             applyRegion(p + 20)
         })
+    }
+
+    /** Searchable list dialog for ~130 languages. */
+    private fun pickLanguage(title: String, list: List<Lang>, onPick: (Lang) -> Unit) {
+        val d = resources.displayMetrics.density
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((20 * d).toInt(), (8 * d).toInt(), (20 * d).toInt(), 0)
+        }
+        val search = EditText(this).apply {
+            hint = "🔍 گەڕان... (کوردی یان English)"
+            setSingleLine()
+        }
+        var shown = list
+        val adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, shown.map { it.display }.toMutableList())
+        val listView = ListView(this).apply { this.adapter = adapter }
+        box.addView(search)
+        box.addView(listView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (420 * d).toInt()))
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(box)
+            .setNegativeButton("داخستن", null)
+            .create()
+        search.doAfterTextChanged { q ->
+            shown = list.filter { it.matches(q?.toString() ?: "") }
+            adapter.clear()
+            adapter.addAll(shown.map { it.display })
+        }
+        listView.setOnItemClickListener { _, _, pos, _ ->
+            onPick(shown[pos])
+            dialog.dismiss()
+        }
+        dialog.show()
     }
 
     private fun simpleListener(onChange: (Int) -> Unit) = object : SeekBar.OnSeekBarChangeListener {

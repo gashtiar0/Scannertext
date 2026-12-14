@@ -5,19 +5,20 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-/** Any language → Kurdish Sorani (ckb), via Google Translate's public endpoint. */
+/** Translation via Google Translate's public endpoint (any language pair). */
 object Translator {
     private val cache = object : LinkedHashMap<String, String>(256, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?) = size > 300
     }
 
     /** Blocking — call from a background thread. Returns null on failure. */
-    fun toKurdish(text: String): String? {
-        synchronized(cache) { cache[text]?.let { return it } }
+    fun translate(text: String, from: String, to: String): String? {
+        val key = "$from>$to:$text"
+        synchronized(cache) { cache[key]?.let { return it } }
         return try {
             val q = URLEncoder.encode(text, "UTF-8")
             val url = URL(
-                "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=ckb&dt=t&q=$q"
+                "https://translate.googleapis.com/translate_a/single?client=gtx&sl=$from&tl=$to&dt=t&q=$q"
             )
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 connectTimeout = 5000
@@ -33,7 +34,7 @@ object Translator {
                 sb.append(seg.optString(0, ""))
             }
             val out = sb.toString().trim()
-            if (out.isNotEmpty()) synchronized(cache) { cache[text] = out }
+            if (out.isNotEmpty()) synchronized(cache) { cache[key] = out }
             out.ifEmpty { null }
         } catch (e: Exception) {
             null

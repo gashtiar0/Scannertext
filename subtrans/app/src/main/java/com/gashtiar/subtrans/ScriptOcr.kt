@@ -17,28 +17,15 @@ import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.googlecode.tesseract.android.TessBaseAPI
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 
-/** Caption scripts the user can choose from. */
 object Scripts {
-    const val AUTO = "auto"
-    val ids = listOf("auto", "latin", "arabic", "persian", "cyrillic", "chinese", "japanese", "korean", "devanagari")
-    val labels = listOf(
-        "خۆکار (ئینگلیزی، تورکی، چینی، ژاپۆنی، کۆری، هیندی...)",
-        "ئینگلیزی / تورکی / ئەوروپی (لاتینی)",
-        "عەرەبی",
-        "فارسی",
-        "ڕووسی / ئۆکراینی (سریلی)",
-        "چینی",
-        "ژاپۆنی",
-        "کۆری",
-        "هیندی",
-    )
-    fun label(id: String) = labels.getOrElse(ids.indexOf(id).coerceAtLeast(0)) { labels[0] }
-
-    /** Scripts that "auto" cycles through (all ML Kit; each also reads Latin except Devanagari). */
+    /** ML Kit recognisers that "auto" cycles through (each also reads Latin). */
     val autoCycle = listOf("latin", "japanese", "chinese", "korean", "devanagari")
 
-    fun isCjk(id: String) = id == "chinese" || id == "japanese"
+    fun isCjk(ocr: String) = ocr == "chinese" || ocr == "japanese" || ocr == "tess:tha" ||
+        ocr == "tess:khm" || ocr == "tess:lao" || ocr == "tess:mya"
 }
 
 /**
@@ -63,10 +50,11 @@ class ScriptOcr(private val context: Context) {
     }
 
     /** Returns the text lines found, top to bottom. */
-    fun lines(bmp: Bitmap, script: String): List<String> = when (script) {
-        "arabic" -> tesseract(bmp, "ara")
-        "persian" -> tesseract(bmp, "fas")
-        "cyrillic" -> tesseract(bmp, "rus")
+    /** Called (on the worker thread) when a language model must be downloaded first. */
+    var onDownload: ((String) -> Unit)? = null
+
+    fun lines(bmp: Bitmap, script: String): List<String> = when {
+        script.startsWith("tess:") -> tesseract(bmp, script.removePrefix("tess:"))
         else -> {
             val r = Tasks.await(mlClient(script).process(InputImage.fromBitmap(bmp, 0)))
             r.textBlocks.flatMap { it.lines }
@@ -75,24 +63,52 @@ class ScriptOcr(private val context: Context) {
         }
     }
 
-    private fun ensureData(): String {
+    /**
+     * Makes sure tessdata/<lang>.traineddata exists: copied from the APK if
+     * bundled, otherwise downloaded once from the official tessdata_fast repo.
+     */
+    private val failed = HashMap<String, Long>()
+
+    private fun ensureModel(lang: String): String? {
         val base = File(context.filesDir, "tesseract")
         val dir = File(base, "tessdata").also { it.mkdirs() }
-        for (name in context.assets.list("tessdata") ?: emptyArray()) {
-            val out = File(dir, name)
-            if (!out.exists() || out.length() == 0L) {
-                context.assets.open("tessdata/$name").use { i -> out.outputStream().use { i.copyTo(it) } }
+        val out = File(dir, "$lang.traineddata")
+        if (out.exists() && out.length() > 0L) return base.absolutePath
+        val failedAt = failed[lang]
+        if (failedAt != null && System.currentTimeMillis() - failedAt < 20000) return null
+        val bundled = context.assets.list("tessdata")?.contains("$lang.traineddata") == true
+        return try {
+            if (bundled) {
+                context.assets.open("tessdata/$lang.traineddata").use { i -> out.outputStream().use { i.copyTo(it) } }
+            } else {
+                onDownload?.invoke(lang)
+                val tmp = File(dir, "$lang.part")
+                val conn = (URL("https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/$lang.traineddata")
+                    .openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 10000
+                    readTimeout = 30000
+                }
+                conn.inputStream.use { i -> tmp.outputStream().use { i.copyTo(it) } }
+                conn.disconnect()
+                if (!tmp.renameTo(out)) return null
             }
+            base.absolutePath
+        } catch (e: Exception) {
+            out.delete()
+            failed[lang] = System.currentTimeMillis()
+            null
         }
-        return base.absolutePath
     }
 
     private fun tesseract(src: Bitmap, lang: String): List<String> {
         var t = tess
         if (t == null || tessLang != lang) {
             t?.recycle()
+            tess = null
+            tessLang = null
+            val dataPath = ensureModel(lang) ?: throw IllegalStateException("model $lang unavailable")
             t = TessBaseAPI()
-            if (!t.init(ensureData(), lang, TessBaseAPI.OEM_LSTM_ONLY)) {
+            if (!t.init(dataPath, lang, TessBaseAPI.OEM_LSTM_ONLY)) {
                 t.recycle()
                 tess = null
                 return emptyList()

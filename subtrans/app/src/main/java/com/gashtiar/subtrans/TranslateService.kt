@@ -104,7 +104,11 @@ class TranslateService : Service() {
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         bgThread = HandlerThread("subtrans").also { it.start() }
         bg = Handler(bgThread.looper)
-        ocr = ScriptOcr(applicationContext)
+        ocr = ScriptOcr(applicationContext).also {
+            it.onDownload = { lang ->
+                main.post { showSub("⏬ مۆدێلی زمان دادەبەزێت ($lang)... تکایە چاوەڕێ بکە") }
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -284,14 +288,17 @@ class TranslateService : Service() {
         val top = (bmp.height * (1f - pct / 100f)).toInt().coerceIn(0, bmp.height - 2)
         val crop = Bitmap.createBitmap(bmp, 0, top, bmp.width, bmp.height - top)
 
-        val setting = Prefs.script(this)
-        if (setting != lastScriptSetting) {
-            lastScriptSetting = setting
+        val src = Prefs.src(this)
+        val dst = Prefs.dst(this)
+        val setting = Languages.find(src).ocr
+        if (src + dst != lastScriptSetting) {
+            lastScriptSetting = src + dst
             autoIndex = 0
             autoMisses = 0
             lastSource = ""
         }
-        val script = if (setting == Scripts.AUTO) Scripts.autoCycle[autoIndex] else setting
+        val auto = setting == "auto"
+        val script = if (auto) Scripts.autoCycle[autoIndex] else setting
         val cjk = Scripts.isCjk(script)
         val lines = ocr.lines(crop, script).filter { isSubtitleLine(it, cjk) }
         val source = lines.joinToString(if (cjk) "" else " ").replace(Regex("\\s+"), " ").trim()
@@ -299,7 +306,7 @@ class TranslateService : Service() {
         val now = SystemClock.elapsedRealtime()
         if (source.isEmpty()) {
             // auto mode: no text with this script for a while → try the next script
-            if (setting == Scripts.AUTO && ++autoMisses >= 3) {
+            if (auto && ++autoMisses >= 3) {
                 autoMisses = 0
                 autoIndex = (autoIndex + 1) % Scripts.autoCycle.size
             }
@@ -311,8 +318,8 @@ class TranslateService : Service() {
         if (similar(source, lastSource)) return
         lastSource = source
 
-        val kurdish = Translator.toKurdish(source)
-        main.post { showSub(kurdish ?: "⚠️ وەرگێڕان نەکرا، ئینتەرنێت بپشکنە") }
+        val translated = Translator.translate(source, src, dst)
+        main.post { showSub(translated ?: "⚠️ وەرگێڕان نەکرا، ئینتەرنێت بپشکنە") }
     }
 
     private fun similar(a: String, b: String): Boolean {
@@ -397,6 +404,7 @@ class TranslateService : Service() {
             return
         }
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, Prefs.textSize(this).toFloat())
+        tv.textDirection = View.TEXT_DIRECTION_FIRST_STRONG
         tv.text = text
         if (tv.visibility != View.VISIBLE) {
             tv.alpha = 0f

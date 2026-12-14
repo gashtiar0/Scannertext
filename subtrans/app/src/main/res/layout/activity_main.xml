@@ -35,7 +35,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:gravity="center"
-            android:text="سەبتایتڵی ڤیدیۆ بە هەر زمانێک بێت، ڕاستەوخۆ دەیکات بە کوردی سۆرانی"
+            android:text="سەبتایتڵی ڤیدیۆ لە هەر زمانێکەوە بۆ هەر زمانێک وەردەگێڕێت، کوردی سۆرانیشی تێدایە"
             android:textColor="@color/muted"
             android:textSize="14sp" />
 
@@ -87,36 +87,77 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:background="@drawable/field_bg"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="لە زمانی (سەبتایتڵی ڤیدیۆکە):"
+                android:textColor="@color/muted"
+                android:textSize="13sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnFrom"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:backgroundTint="#2BFFFFFF"
+                android:minHeight="58dp"
+                android:text="خۆکار"
+                android:textColor="#FFFFFF"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                app:cornerRadius="14dp" />
+
+            <ImageButton
+                android:id="@+id/btnSwap"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginVertical="4dp"
+                android:background="@drawable/round_dark"
+                android:contentDescription="swap"
+                android:padding="10dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_swap" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="بۆ زمانی (وەرگێڕان):"
+                android:textColor="@color/muted"
+                android:textSize="13sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnTo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:backgroundTint="#337C5CFF"
+                android:minHeight="58dp"
+                android:text="کوردی (سۆرانی)"
+                android:textColor="#FFFFFF"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                app:cornerRadius="14dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
             android:background="@drawable/field_bg"
             android:orientation="vertical"
             android:padding="18dp">
 
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="زمانی سەبتایتڵی ڤیدیۆکە"
-                android:textColor="@color/text"
-                android:textStyle="bold" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnScript"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:layout_marginBottom="14dp"
-                android:backgroundTint="#2BFFFFFF"
-                android:minHeight="56dp"
-                android:text="خۆکار"
-                android:textColor="#FFFFFF"
-                android:textSize="14sp"
-                app:cornerRadius="14dp" />
-
-            <TextView
                 android:id="@+id/sizeLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="قەبارەی نووسینی کوردی: 20"
+                android:text="قەبارەی نووسینی وەرگێڕان: 20"
                 android:textColor="@color/text"
                 android:textStyle="bold" />
 
@@ -137,7 +178,7 @@
                 android:background="@drawable/sub_bg"
                 android:gravity="center"
                 android:padding="10dp"
-                android:text="ئەمە نموونەی سەبتایتڵی کوردییە"
+                android:text="ئەمە نموونەی سەبتایتڵی وەرگێڕدراوە"
                 android:textColor="#FFFFFF"
                 android:textStyle="bold" />
 
@@ -167,7 +208,7 @@
             android:background="@drawable/field_bg"
             android:lineSpacingExtra="6dp"
             android:padding="18dp"
-            android:text="چۆن کار دەکات؟\n١. چالاککردن دابگرە، ڕێگەکان بدە، لە پەیامی تۆمارکردنی شاشەدا «Start now / دەستپێکردن» دابگرە (ئەگەر پرسی، «هەموو شاشە» یان ئەپی یوتیوب هەڵبژێرە).\n٢. ڤیدیۆکە لێ بدە و سەبتایتڵ (CC) هەڵبکە، بە هەر زمانێک بێت.\n٣. وەرگێڕانی کوردی لە سەرەوەی شاشە دەردەکەوێت. دەتوانیت بە پەنجە بیجوڵێنیت بۆ هەر شوێنێک.\n٤. دوگمە بازنەییەکە دابگرە بۆ ڕاگرتن یان دەستپێکردنەوە.\n٥. بۆ لابردن، دوگمەکە ڕابکێشە بۆ ✕ ی خوارەوە.\n\nتێبینی: بۆ وەرگێڕان پێویستی بە ئینتەرنێت هەیە. «خۆکار» زۆربەی زمانەکان دەناسێتەوە؛ بۆ عەرەبی، فارسی و ڕووسی خۆت زمانەکە هەڵبژێرە."
+            android:text="چۆن کار دەکات؟\n١. چالاککردن دابگرە، ڕێگەکان بدە، لە پەیامی تۆمارکردنی شاشەدا «Start now / دەستپێکردن» دابگرە (ئەگەر پرسی، «هەموو شاشە» یان ئەپی یوتیوب هەڵبژێرە).\n٢. ڤیدیۆکە لێ بدە و سەبتایتڵ (CC) هەڵبکە، بە هەر زمانێک بێت.\n٣. وەرگێڕانەکە لە سەرەوەی شاشە دەردەکەوێت. دەتوانیت بە پەنجە بیجوڵێنیت بۆ هەر شوێنێک.\n٤. دوگمە بازنەییەکە دابگرە بۆ ڕاگرتن یان دەستپێکردنەوە.\n٥. بۆ لابردن، دوگمەکە ڕابکێشە بۆ ✕ ی خوارەوە.\n\nتێبینی: بۆ وەرگێڕان پێویستی بە ئینتەرنێت هەیە. «خۆکار» زمانە لاتینییەکان، چینی، ژاپۆنی، کۆری و هیندی دەناسێتەوە؛ بۆ زمانەکانی تر (عەرەبی، فارسی، ڕووسی و هتد) خۆت زمانی سەبتایتڵەکە هەڵبژێرە. هەندێک زمان یەکەمجار مۆدێلێکی بچووک دادەبەزێنن."
             android:textColor="@color/text"
             android:textSize="14sp" />
     </LinearLayout>
