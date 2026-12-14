@@ -24,9 +24,17 @@ for f in android/app/build.gradle android/app/build.gradle.kts; do
   [ -f "$f" ] && sed -i -E 's/minSdk( =|) flutter\.minSdkVersion/minSdk\1 21/' "$f" || true
 done
 
+# 5) Newer Kotlin / AGP / Gradle (plugins are built with Kotlin 2.1)
+for f in android/settings.gradle android/settings.gradle.kts; do
+  [ -f "$f" ] || continue
+  sed -i -E 's/(id[ (]+"org\.jetbrains\.kotlin\.android"\)? version )"[0-9.]+"/\1"2.1.0"/' "$f"
+  sed -i -E 's/(id[ (]+"com\.android\.application"\)? version )"[0-9.]+"/\1"8.7.3"/' "$f"
+done
+sed -i -E 's#gradle-[0-9.]+-(all|bin)\.zip#gradle-8.10.2-all.zip#' android/gradle/wrapper/gradle-wrapper.properties
+
 echo "----- AndroidManifest.xml -----"; cat "$MANIFEST"
 echo "----- app gradle -----"; cat android/app/build.gradle* || true
-echo "----- settings gradle -----"; cat android/settings.gradle* || true
+echo "----- settings gradle -----"; cat android/settings.gradle* android/gradle/wrapper/gradle-wrapper.properties || true
 
 flutter pub get
 dart run flutter_launcher_icons
