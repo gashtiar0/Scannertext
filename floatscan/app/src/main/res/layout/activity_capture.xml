@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -18,28 +19,79 @@
 
     <!-- top bar -->
     <LinearLayout
-        android:id="@+id/topBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="top"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:padding="14dp">
-
-        <ImageButton
-            android:id="@+id/btnClose"
-            android:layout_width="46dp"
-            android:layout_height="46dp"
-            android:background="@drawable/round_dark"
-            android:contentDescription="close"
-            android:padding="11dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_close" />
+        android:orientation="vertical"
+        android:padding="12dp">
 
         <LinearLayout
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/btnClose"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="@drawable/round_dark"
+                android:contentDescription="close"
+                android:padding="11dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_close" />
+
+            <TextView
+                android:id="@+id/status"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="⚡ سکانی خۆکار"
+                android:textColor="#FFFFFF"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <ImageButton
+                android:id="@+id/btnSound"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/round_dark"
+                android:contentDescription="sound"
+                android:padding="11dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_sound" />
+
+            <ImageButton
+                android:id="@+id/btnFlash"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:alpha="0.7"
+                android:background="@drawable/round_dark"
+                android:contentDescription="flash"
+                android:padding="11dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_flash" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <TextView android:id="@+id/modeBoth" style="@style/LangChip" android:text="هەردووکی" />
+            <TextView android:id="@+id/modeBarcode" style="@style/LangChip" android:text="بارکۆد" />
+            <TextView android:id="@+id/modeText" style="@style/LangChip" android:text="نووسین" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/langRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
             android:gravity="center"
             android:orientation="horizontal">
 
@@ -47,57 +99,93 @@
             <TextView android:id="@+id/langMix" style="@style/LangChip" android:text="کوردی+En" />
             <TextView android:id="@+id/langEng" style="@style/LangChip" android:text="English" />
         </LinearLayout>
-
-        <ImageButton
-            android:id="@+id/btnFlash"
-            android:layout_width="46dp"
-            android:layout_height="46dp"
-            android:background="@drawable/round_dark"
-            android:contentDescription="flash"
-            android:padding="11dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_flash" />
     </LinearLayout>
 
-    <!-- bottom bar -->
+    <!-- bottom: scanned items + controls -->
     <LinearLayout
-        android:id="@+id/bottomBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:gravity="center"
         android:orientation="vertical"
-        android:paddingBottom="34dp">
+        android:paddingHorizontal="14dp"
+        android:paddingBottom="22dp">
 
         <TextView
-            android:id="@+id/hint"
+            android:id="@+id/counter"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="18dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginBottom="8dp"
             android:background="@drawable/chip_bg"
-            android:paddingHorizontal="16dp"
-            android:paddingVertical="7dp"
-            android:text="نووسینەکە بخەرە ناو چوارچێوەکە (گۆشەکان ڕابکێشە بۆ گەورە/بچووککردن)"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="6dp"
+            android:text="ئامێرەکە ڕووبکە بارکۆد یان نووسین، خۆی سکان دەکات"
             android:textColor="#FFFFFF"
             android:textSize="12.5sp" />
 
-        <ImageButton
-            android:id="@+id/btnShutter"
-            android:layout_width="84dp"
-            android:layout_height="84dp"
-            android:background="@drawable/shutter_bg"
-            android:contentDescription="capture"
-            android:padding="26dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_scan" />
+        <ScrollView
+            android:id="@+id/itemsScroll"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginBottom="10dp"
+            android:fadeScrollbars="false"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/items"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </ScrollView>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnCopyAll"
+                android:layout_width="0dp"
+                android:layout_height="54dp"
+                android:layout_weight="1"
+                android:backgroundTint="#33FFFFFF"
+                android:text="کۆپی هەمووی"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                app:cornerRadius="16dp" />
+
+            <ImageButton
+                android:id="@+id/btnShutter"
+                android:layout_width="72dp"
+                android:layout_height="72dp"
+                android:layout_marginHorizontal="14dp"
+                android:background="@drawable/shutter_bg"
+                android:contentDescription="capture"
+                android:padding="22dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_scan" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnDone"
+                android:layout_width="0dp"
+                android:layout_height="54dp"
+                android:layout_weight="1"
+                android:backgroundTint="@color/green"
+                android:text="تەواو"
+                android:textColor="#FFFFFF"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                app:cornerRadius="16dp" />
+        </LinearLayout>
     </LinearLayout>
 
-    <!-- busy -->
+    <!-- busy (manual full-resolution capture only) -->
     <LinearLayout
         android:id="@+id/busy"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#B3000000"
+        android:background="#99000000"
         android:clickable="true"
         android:gravity="center"
         android:orientation="vertical"
@@ -112,90 +200,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="خەریکی خوێندنەوەی نووسینە..."
+            android:text="خەریکی خوێندنەوەیە..."
             android:textColor="#FFFFFF"
             android:textSize="16sp"
             android:textStyle="bold" />
-    </LinearLayout>
-
-    <!-- result panel -->
-    <LinearLayout
-        android:id="@+id/panel"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:background="@drawable/panel_bg"
-        android:clickable="true"
-        android:elevation="16dp"
-        android:orientation="vertical"
-        android:padding="20dp"
-        android:visibility="gone">
-
-        <TextView
-            android:id="@+id/panelTitle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="✓ کۆپی کرا"
-            android:textColor="@color/cyan"
-            android:textSize="18sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:text="دەتوانیت دەستکاری بکەیت، پاشان Paste ی بکە لە هەر شوێنێک"
-            android:textColor="@color/muted"
-            android:textSize="12.5sp" />
-
-        <EditText
-            android:id="@+id/resultText"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:background="@drawable/field_bg"
-            android:gravity="top|start"
-            android:importantForAutofill="no"
-            android:inputType="textMultiLine"
-            android:maxLines="9"
-            android:minLines="3"
-            android:padding="14dp"
-            android:scrollbars="vertical"
-            android:textColor="@color/text"
-            android:textDirection="anyRtl"
-            android:textSize="16sp" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:orientation="horizontal">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnDone"
-                android:layout_width="0dp"
-                android:layout_height="58dp"
-                android:layout_weight="2"
-                android:backgroundTint="@color/green"
-                android:text="کۆپی و داخستن"
-                android:textColor="#FFFFFF"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                app:cornerRadius="16dp"
-                xmlns:app="http://schemas.android.com/apk/res-auto" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnRetake"
-                android:layout_width="0dp"
-                android:layout_height="58dp"
-                android:layout_marginStart="10dp"
-                android:layout_weight="1"
-                android:backgroundTint="#2BFFFFFF"
-                android:text="دووبارە"
-                android:textColor="#FFFFFF"
-                android:textSize="16sp"
-                app:cornerRadius="16dp"
-                xmlns:app="http://schemas.android.com/apk/res-auto" />
-        </LinearLayout>
     </LinearLayout>
 </FrameLayout>

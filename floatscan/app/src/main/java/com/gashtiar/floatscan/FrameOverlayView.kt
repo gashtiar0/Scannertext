@@ -41,6 +41,20 @@ class FrameOverlayView @JvmOverloads constructor(
         color = Color.argb(110, 255, 255, 255)
     }
 
+    private var pulseUntil = 0L
+    private val pulsePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 6 * resources.displayMetrics.density
+        color = Color.parseColor("#19C37D")
+    }
+
+    /** Briefly outlines the frame in green (successful scan). */
+    fun pulse() {
+        pulseUntil = System.currentTimeMillis() + 350
+        invalidate()
+        postDelayed({ invalidate() }, 380)
+    }
+
     /** The frame as fractions (0..1) of this view's size. */
     fun frameFraction(): RectF =
         if (width == 0 || height == 0) RectF(0.06f, 0.25f, 0.94f, 0.6f)
@@ -78,6 +92,7 @@ class FrameOverlayView @JvmOverloads constructor(
             moveTo(l + len, b); lineTo(l + r * 0.6f, b); quadTo(l, b, l, b - r * 0.6f); lineTo(l, b - len)
         }
         canvas.drawPath(c, cornerPaint)
+        if (System.currentTimeMillis() < pulseUntil) canvas.drawRoundRect(frame, r, r, pulsePaint)
     }
 
     // 0 = none, 1..4 = corners (TL, TR, BR, BL), 5 = move

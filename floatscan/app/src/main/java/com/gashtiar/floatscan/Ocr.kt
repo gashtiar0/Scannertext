@@ -19,7 +19,7 @@ object Ocr {
     private const val DATA_VERSION = 1
 
     /** Copies bundled traineddata from assets to private storage (once). */
-    private fun ensureData(context: Context): String {
+    fun ensureData(context: Context): String {
         val base = File(context.filesDir, "tesseract")
         val tessdata = File(base, "tessdata")
         tessdata.mkdirs()
@@ -38,7 +38,7 @@ object Ocr {
     }
 
     /** Grayscale + mild contrast, and upscale small crops: helps Tesseract a lot. */
-    private fun prepare(src: Bitmap): Bitmap {
+    fun prepare(src: Bitmap): Bitmap {
         val scale = when {
             src.width < 700 -> 2.5f
             src.width < 1200 -> 1.6f
@@ -74,7 +74,7 @@ object Ocr {
         }
     }
 
-    private fun clean(s: String): String =
+    fun clean(s: String): String =
         s.replace("\r", "")
             .lines()
             .joinToString("\n") { it.trimEnd() }
@@ -101,5 +101,53 @@ object Ocr {
         } finally {
             tess.recycle()
         }
+    }
+}
+
+/**
+ * Keeps a Tesseract instance and a barcode client alive between frames, so
+ * continuous (automatic) scanning is fast. Use from ONE background thread.
+ */
+class OcrEngine(private val context: Context) {
+    private var tess: TessBaseAPI? = null
+    private var tessLang: String? = null
+    private val barcodeClient = BarcodeScanning.getClient()
+
+    fun barcode(bmp: Bitmap): String? = try {
+        Tasks.await(barcodeClient.process(InputImage.fromBitmap(bmp, 0)))
+            .firstOrNull { !it.rawValue.isNullOrEmpty() }?.rawValue
+    } catch (e: Exception) {
+        null
+    }
+
+    /** Returns recognised text and Tesseract mean confidence (0..100). */
+    fun text(bmp: Bitmap, lang: String): Pair<String, Int> {
+        var t = tess
+        if (t == null || tessLang != lang) {
+            t?.recycle()
+            t = TessBaseAPI()
+            if (!t.init(Ocr.ensureData(context), lang, TessBaseAPI.OEM_LSTM_ONLY)) {
+                t.recycle()
+                tess = null
+                throw IllegalStateException("Tesseract init failed ($lang)")
+            }
+            t.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO)
+            t.setVariable("preserve_interword_spaces", "1")
+            tess = t
+            tessLang = lang
+        }
+        val prepared = Ocr.prepare(bmp)
+        t.setImage(prepared)
+        val text = t.getUTF8Text() ?: ""
+        val conf = t.meanConfidence()
+        t.clear()
+        prepared.recycle()
+        return Ocr.clean(text) to conf
+    }
+
+    fun close() {
+        tess?.recycle()
+        tess = null
+        runCatching { barcodeClient.close() }
     }
 }
