@@ -135,6 +135,7 @@ class MainActivity : AppCompatActivity() {
         fun showKeyStatus() {
             keyStatus.text = if (Prefs.apiKey(this).isEmpty()) "ئێستا: وەرگێڕی Google"
             else if (Translator.engineOf(Prefs.apiKey(this)) == "gemini") "ئێستا: ✨ Gemini AI (کلیل پاشەکەوت کراوە)"
+            else if (Translator.engineOf(Prefs.apiKey(this)) == "groq") "ئێستا: ⚡ Groq AI (کلیل پاشەکەوت کراوە)"
             else "ئێستا: ✨ Claude AI (کلیل پاشەکەوت کراوە)"
         }
         apiKey.setText(Prefs.apiKey(this))

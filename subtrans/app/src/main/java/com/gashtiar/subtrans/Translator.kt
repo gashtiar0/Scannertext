@@ -70,6 +70,7 @@ object Translator {
     fun engineOf(key: String): String? = when {
         key.isBlank() -> null
         key.startsWith("sk-ant-") -> "claude"
+        key.startsWith("gsk_") -> "groq"
         else -> "gemini" // AIza... and any newer Google key format
     }
 
@@ -78,6 +79,7 @@ object Translator {
         when (engineOf(apiKey)) {
             "claude" -> translateClaude(apiKey, text, fromName, toName)
             "gemini" -> translateGemini(apiKey, text, fromName, toName)
+            "groq" -> translateGroq(apiKey, text, fromName, toName)
             else -> null
         }
 
@@ -147,6 +149,77 @@ object Translator {
         lastClaudeError = errors.entries.firstOrNull { !it.value.contains("HTTP 404") }?.let { "${it.key}: ${it.value}" }
             ?: errors.entries.firstOrNull()?.let { "${it.key}: ${it.value}" }
         return null
+    }
+
+    private val groqModels = listOf(
+        "openai/gpt-oss-120b", "moonshotai/kimi-k2-instruct-0905", "llama-3.3-70b-versatile",
+        "qwen/qwen3.8-27b", "openai/gpt-oss-20b", "llama-3.1-8b-instant"
+    )
+    @Volatile private var groqModel = -1
+
+    /** Translation with Groq (free tier; key from console.groq.com, starts with gsk_). */
+    fun translateGroq(apiKey: String, text: String, fromName: String, toName: String): String? {
+        val key = "groq:$fromName>$toName:$text"
+        synchronized(cache) { cache[key]?.let { return it } }
+        val (system, user) = prompts(text, fromName, toName)
+        val order = if (groqModel >= 0) listOf(groqModel) + groqModels.indices.filter { it != groqModel }
+        else groqModels.indices.toList()
+        var firstErr: String? = null
+        for (i in order) {
+            val r = groqCall(apiKey, groqModels[i], system, user)
+            if (r.ok) {
+                groqModel = i
+                val out = r.text.replace(Regex("(?s)<think>.*?</think>"), "").trim()
+                if (out == "SKIP") return OTHER_LANGUAGE
+                if (out.isEmpty()) return null
+                remember(text)
+                synchronized(cache) { cache[key] = out }
+                lastClaudeError = null
+                return out
+            }
+            if (firstErr == null || firstErr.contains("HTTP 404")) firstErr = "${groqModels[i]}: ${r.text}"
+            if (r.code == -1 || r.code == 401) break         // no internet / bad key: other models won't help
+            if (groqModel >= 0 && r.code !in listOf(400, 404)) break
+        }
+        lastClaudeError = firstErr
+        return null
+    }
+
+    private fun groqCall(apiKey: String, model: String, system: String, user: String): CallResult = try {
+        val body = org.json.JSONObject()
+            .put("model", model)
+            .put("temperature", 0.3)
+            .put("max_completion_tokens", 600)
+            .put("messages", JSONArray()
+                .put(org.json.JSONObject().put("role", "system").put("content", system))
+                .put(org.json.JSONObject().put("role", "user").put("content", user)))
+        if (model.startsWith("openai/gpt-oss")) body.put("reasoning_effort", "low")
+        if (model.startsWith("qwen/")) body.put("reasoning_format", "hidden")
+        val conn = (URL("https://api.groq.com/openai/v1/chat/completions").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            doOutput = true
+            connectTimeout = 8000
+            readTimeout = 20000
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Authorization", "Bearer $apiKey")
+        }
+        conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+        val code = conn.responseCode
+        if (code !in 200..299) {
+            val err = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+            conn.disconnect()
+            val msg = runCatching { org.json.JSONObject(err).getJSONObject("error").optString("message") }.getOrDefault(err)
+            CallResult(false, code, "HTTP $code ${msg.take(220)}")
+        } else {
+            val resp = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            conn.disconnect()
+            val msg = org.json.JSONObject(resp).getJSONArray("choices").getJSONObject(0).getJSONObject("message")
+            CallResult(true, code, msg.optString("content"))
+        }
+    } catch (e: java.io.IOException) {
+        CallResult(false, -1, "ئینتەرنێت: ${e.message}")
+    } catch (e: Exception) {
+        CallResult(false, 0, e.message ?: e.toString())
     }
 
     private data class CallResult(val ok: Boolean, val code: Int, val text: String)
