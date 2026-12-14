@@ -356,13 +356,13 @@ class TranslateService : Service() {
         main.post { showSub(translated ?: "⚠️ وەرگێڕان نەکرا، ئینتەرنێت بپشکنە") }
     }
 
-    /** Claude (if an API key is set) for natural translations, otherwise Google. */
+    /** AI (Gemini or Claude, if an API key is set) for natural translations, otherwise Google Translate. */
     private fun translate(text: String, src: String, dst: String): String? {
         val key = Prefs.apiKey(this)
         if (key.isNotEmpty()) {
             val fromName = if (src == Lang.AUTO_CODE) "auto" else Languages.find(src).en
             val toName = Languages.find(dst).en
-            val r = Translator.translateClaude(key, text, fromName, toName)
+            val r = Translator.translateAI(key, text, fromName, toName)
             if (r != null) return r
         }
         return Translator.translate(text, src, dst)

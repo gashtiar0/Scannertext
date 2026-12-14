@@ -66,6 +66,110 @@ object Translator {
 
     private val history = ArrayDeque<String>()
 
+    /** Which AI a key belongs to: "claude", "gemini" or null. */
+    fun engineOf(key: String): String? = when {
+        key.startsWith("sk-ant-") -> "claude"
+        key.startsWith("AIza") -> "gemini"
+        else -> null
+    }
+
+    /** Translate with whichever AI the key belongs to. */
+    fun translateAI(apiKey: String, text: String, fromName: String, toName: String): String? =
+        when (engineOf(apiKey)) {
+            "claude" -> translateClaude(apiKey, text, fromName, toName)
+            "gemini" -> translateGemini(apiKey, text, fromName, toName)
+            else -> null
+        }
+
+    private fun prompts(text: String, fromName: String, toName: String): Pair<String, String> {
+        val context = synchronized(history) { history.joinToString("\n") }
+        val sourceRule = if (fromName == "auto") "" else
+            "Only translate $fromName speech. If the line is not in $fromName, reply with exactly SKIP. "
+        val system = "You translate film and video subtitles into $toName. " +
+            "Write natural, fluent, idiomatic $toName as a skilled native subtitle translator would — " +
+            "keep the full meaning, tone and emotion, not word by word. " +
+            (if (toName.contains("Sorani")) "Use standard Central Kurdish (Sorani) in Arabic script with correct Kurdish letters (ڕ ڵ ێ ۆ ە ڤ). " else "") +
+            sourceRule +
+            "The text comes from OCR or speech recognition and may contain small errors: fix them silently. " +
+            "Reply with the translation only — no quotes, notes or explanations."
+        val user = (if (context.isNotEmpty()) "Previous lines (context only, do not translate):\n$context\n\n" else "") +
+            "Line to translate:\n$text"
+        return system to user
+    }
+
+    private fun remember(text: String) = synchronized(history) {
+        history.addLast(text)
+        while (history.size > 3) history.removeFirst()
+    }
+
+    private val geminiModels = listOf("gemini-3.8-flash", "gemini-flash-latest")
+    @Volatile private var geminiModel = 0
+
+    /** Natural translation with Google Gemini (key from aistudio.google.com). */
+    fun translateGemini(apiKey: String, text: String, fromName: String, toName: String): String? {
+        val key = "gemini:$fromName>$toName:$text"
+        synchronized(cache) { cache[key]?.let { return it } }
+        val (system, user) = prompts(text, fromName, toName)
+        var attempt = 0
+        var minimalThinking = true
+        while (attempt < 4) {
+            attempt++
+            try {
+                val gen = org.json.JSONObject().put("maxOutputTokens", 400).put("temperature", 0.3)
+                if (minimalThinking) gen.put("thinkingConfig", org.json.JSONObject().put("thinkingLevel", "minimal"))
+                val body = org.json.JSONObject()
+                    .put("systemInstruction", org.json.JSONObject().put("parts",
+                        JSONArray().put(org.json.JSONObject().put("text", system))))
+                    .put("contents", JSONArray().put(org.json.JSONObject().put("role", "user").put("parts",
+                        JSONArray().put(org.json.JSONObject().put("text", user)))))
+                    .put("generationConfig", gen)
+                    .toString()
+                val model = geminiModels[geminiModel.coerceIn(0, geminiModels.size - 1)]
+                val conn = (URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
+                    .openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    doOutput = true
+                    connectTimeout = 8000
+                    readTimeout = 15000
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("x-goog-api-key", apiKey)
+                }
+                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                val code = conn.responseCode
+                if (code !in 200..299) {
+                    val err = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+                    conn.disconnect()
+                    lastClaudeError = "HTTP $code ${err.take(180)}"
+                    when {
+                        code == 404 && geminiModel < geminiModels.size - 1 -> { geminiModel++; continue }
+                        code == 400 && minimalThinking && err.contains("thinking", true) -> { minimalThinking = false; continue }
+                        else -> return null
+                    }
+                }
+                val resp = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                conn.disconnect()
+                val parts = org.json.JSONObject(resp).getJSONArray("candidates").getJSONObject(0)
+                    .getJSONObject("content").getJSONArray("parts")
+                val sb = StringBuilder()
+                for (i in 0 until parts.length()) {
+                    val part = parts.getJSONObject(i)
+                    if (!part.optBoolean("thought", false)) sb.append(part.optString("text"))
+                }
+                val out = sb.toString().trim()
+                if (out == "SKIP") return OTHER_LANGUAGE
+                if (out.isEmpty()) return null
+                remember(text)
+                synchronized(cache) { cache[key] = out }
+                lastClaudeError = null
+                return out
+            } catch (e: Exception) {
+                lastClaudeError = e.message
+                return null
+            }
+        }
+        return null
+    }
+
     /**
      * Natural, fluent translation with Claude. [fromName]/[toName] are English
      * language names ("auto" allowed for the source). Returns [OTHER_LANGUAGE]
@@ -75,18 +179,7 @@ object Translator {
         val key = "claude:$fromName>$toName:$text"
         synchronized(cache) { cache[key]?.let { return it } }
         return try {
-            val context = synchronized(history) { history.joinToString("\n") }
-            val sourceRule = if (fromName == "auto") "" else
-                "Only translate $fromName speech. If the line is not in $fromName, reply with exactly SKIP. "
-            val system = "You translate film and video subtitles into $toName. " +
-                "Write natural, fluent, idiomatic $toName as a skilled native subtitle translator would — " +
-                "keep the full meaning, tone and emotion, not word by word. " +
-                (if (toName.contains("Sorani")) "Use standard Central Kurdish (Sorani) in Arabic script with correct Kurdish letters (ڕ ڵ ێ ۆ ە ڤ). " else "") +
-                sourceRule +
-                "The text comes from OCR or speech recognition and may contain small errors: fix them silently. " +
-                "Reply with the translation only — no quotes, notes or explanations."
-            val user = (if (context.isNotEmpty()) "Previous lines (context only, do not translate):\n$context\n\n" else "") +
-                "Line to translate:\n$text"
+            val (system, user) = prompts(text, fromName, toName)
             val body = org.json.JSONObject()
                 .put("model", "claude-haiku-5-5")
                 .put("max_tokens", 400)
@@ -120,10 +213,7 @@ object Translator {
             val out = sb.toString().trim()
             if (out == "SKIP") return OTHER_LANGUAGE
             if (out.isEmpty()) return null
-            synchronized(history) {
-                history.addLast(text)
-                while (history.size > 3) history.removeFirst()
-            }
+            remember(text)
             synchronized(cache) { cache[key] = out }
             lastClaudeError = null
             out

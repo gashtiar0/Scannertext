@@ -224,7 +224,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="✨ وەرگێڕانی زیرەک (Claude AI)"
+                android:text="✨ وەرگێڕانی زیرەک (Gemini یان Claude)"
                 android:textColor="@color/text"
                 android:textSize="16sp"
                 android:textStyle="bold" />
@@ -233,7 +233,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="کوردییەکی ڕەوان و جوان، نەک وشە بە وشە. کلیلی API ی Anthropic لێرە دابنێ (ئارەزوومەندانە؛ بەبێ کلیل وەرگێڕی Google بەکاردێت)."
+                android:text="کوردییەکی ڕەوان و جوان، نەک وشە بە وشە. کلیلی API ی Gemini (AIza...) یان Claude (sk-ant-...) لێرە دابنێ، ئەپەکە خۆی دەیناسێتەوە. بەبێ کلیل، وەرگێڕی بێبەرامبەری Google بەکاردێت."
                 android:textColor="@color/muted"
                 android:textSize="13sp" />
 
@@ -243,7 +243,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
                 android:background="@drawable/field_bg"
-                android:hint="sk-ant-..."
+                android:hint="AIza...  یان  sk-ant-..."
                 android:importantForAutofill="no"
                 android:inputType="textPassword"
                 android:padding="14dp"

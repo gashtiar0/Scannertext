@@ -133,14 +133,15 @@ class MainActivity : AppCompatActivity() {
         val keyStatus = findViewById<TextView>(R.id.keyStatus)
         fun showKeyStatus() {
             keyStatus.text = if (Prefs.apiKey(this).isEmpty()) "ئێستا: وەرگێڕی Google"
+            else if (Translator.engineOf(Prefs.apiKey(this)) == "gemini") "ئێستا: ✨ Gemini AI (کلیل پاشەکەوت کراوە)"
             else "ئێستا: ✨ Claude AI (کلیل پاشەکەوت کراوە)"
         }
         apiKey.setText(Prefs.apiKey(this))
         showKeyStatus()
         findViewById<MaterialButton>(R.id.btnSaveKey).setOnClickListener {
             val k = apiKey.text.toString().trim()
-            if (k.isNotEmpty() && !k.startsWith("sk-ant-")) {
-                Toast.makeText(this, "کلیلەکە دروست نییە، دەبێت بە sk-ant- دەست پێبکات", Toast.LENGTH_LONG).show()
+            if (k.isNotEmpty() && Translator.engineOf(k) == null) {
+                Toast.makeText(this, "کلیلەکە دروست نییە: کلیلی Gemini بە AIza دەست پێدەکات، هی Claude بە sk-ant-", Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
             Prefs.setApiKey(this, k)
@@ -151,7 +152,7 @@ class MainActivity : AppCompatActivity() {
             }
             keyStatus.text = "خەریکی تاقیکردنەوەی کلیلە..."
             Thread {
-                val r = Translator.translateClaude(k, "Good morning, my friend.", "English", "Kurdish Sorani")
+                val r = Translator.translateAI(k, "Good morning, my friend. How are you today?", "English", "Kurdish Sorani")
                 runOnUiThread {
                     if (r != null && r != Translator.OTHER_LANGUAGE) {
                         keyStatus.text = "✓ کلیل کار دەکات: $r"
