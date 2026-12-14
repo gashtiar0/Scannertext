@@ -14,6 +14,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
@@ -51,6 +52,21 @@ class MainActivity : AppCompatActivity() {
             TranslateService.stop(this)
             status.postDelayed({ refresh() }, 200)
             Toast.makeText(this, "ناچالاک کرا", Toast.LENGTH_SHORT).show()
+        }
+
+        val btnScript = findViewById<MaterialButton>(R.id.btnScript)
+        btnScript.text = Scripts.label(Prefs.script(this))
+        btnScript.setOnClickListener {
+            val cur = Scripts.ids.indexOf(Prefs.script(this)).coerceAtLeast(0)
+            AlertDialog.Builder(this)
+                .setTitle("زمانی سەبتایتڵ هەڵبژێرە")
+                .setSingleChoiceItems(Scripts.labels.toTypedArray(), cur) { d, which ->
+                    Prefs.setScript(this, Scripts.ids[which])
+                    btnScript.text = Scripts.labels[which]
+                    d.dismiss()
+                }
+                .setNegativeButton("داخستن", null)
+                .show()
         }
 
         val sizeLabel = findViewById<TextView>(R.id.sizeLabel)

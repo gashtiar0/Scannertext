@@ -40,10 +40,6 @@ import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
-import com.google.android.gms.tasks.Tasks
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -79,7 +75,10 @@ class TranslateService : Service() {
     private var projection: MediaProjection? = null
     private var display: VirtualDisplay? = null
     private var reader: ImageReader? = null
-    private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    private lateinit var ocr: ScriptOcr
+    private var autoIndex = 0
+    private var autoMisses = 0
+    private var lastScriptSetting = ""
 
     private var bubble: ImageView? = null
     private lateinit var bubbleParams: WindowManager.LayoutParams
@@ -105,6 +104,7 @@ class TranslateService : Service() {
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         bgThread = HandlerThread("subtrans").also { it.start() }
         bg = Handler(bgThread.looper)
+        ocr = ScriptOcr(applicationContext)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -143,7 +143,7 @@ class TranslateService : Service() {
         reader?.close()
         runCatching { projection?.stop() }
         projection = null
-        runCatching { recognizer.close() }
+        bg.post { ocr.close() }
         listOf<View?>(bubble, closeTarget, sub).forEach { v -> v?.let { runCatching { wm.removeView(it) } } }
         bgThread.quitSafely()
         super.onDestroy()
@@ -271,11 +271,11 @@ class TranslateService : Service() {
 
     private val timeRegex = Regex("^\\d{1,2}:\\d{2}(:\\d{2})?(\\s*/\\s*\\d{1,2}:\\d{2}(:\\d{2})?)?$")
 
-    private fun isSubtitleLine(s: String): Boolean {
+    private fun isSubtitleLine(s: String, cjk: Boolean): Boolean {
         val t = s.trim()
-        if (t.length < 2) return false
+        if (t.isEmpty()) return false
         if (timeRegex.matches(t)) return false
-        return t.count { it.isLetter() } >= 2
+        return t.count { it.isLetter() } >= (if (cjk) 1 else 2)
     }
 
     private fun processFrame() {
@@ -284,20 +284,30 @@ class TranslateService : Service() {
         val top = (bmp.height * (1f - pct / 100f)).toInt().coerceIn(0, bmp.height - 2)
         val crop = Bitmap.createBitmap(bmp, 0, top, bmp.width, bmp.height - top)
 
-        val result = Tasks.await(recognizer.process(InputImage.fromBitmap(crop, 0)))
-        val lines = result.textBlocks
-            .flatMap { it.lines }
-            .sortedBy { it.boundingBox?.top ?: 0 }
-            .map { it.text.trim() }
-            .filter { isSubtitleLine(it) }
-        val source = lines.joinToString(" ").replace(Regex("\\s+"), " ").trim()
+        val setting = Prefs.script(this)
+        if (setting != lastScriptSetting) {
+            lastScriptSetting = setting
+            autoIndex = 0
+            autoMisses = 0
+            lastSource = ""
+        }
+        val script = if (setting == Scripts.AUTO) Scripts.autoCycle[autoIndex] else setting
+        val cjk = Scripts.isCjk(script)
+        val lines = ocr.lines(crop, script).filter { isSubtitleLine(it, cjk) }
+        val source = lines.joinToString(if (cjk) "" else " ").replace(Regex("\\s+"), " ").trim()
 
         val now = SystemClock.elapsedRealtime()
         if (source.isEmpty()) {
+            // auto mode: no text with this script for a while → try the next script
+            if (setting == Scripts.AUTO && ++autoMisses >= 3) {
+                autoMisses = 0
+                autoIndex = (autoIndex + 1) % Scripts.autoCycle.size
+            }
             if (now - lastSeen > 1800) main.post { showSub(null) }
             return
         }
         lastSeen = now
+        autoMisses = 0
         if (similar(source, lastSource)) return
         lastSource = source
 

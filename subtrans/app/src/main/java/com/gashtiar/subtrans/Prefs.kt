@@ -13,6 +13,10 @@ object Prefs {
     fun region(c: Context): Int = sp(c).getInt("region", 35)
     fun setRegion(c: Context, v: Int) = sp(c).edit().putInt("region", v).apply()
 
+    /** Caption script id, see [Scripts]. */
+    fun script(c: Context): String = sp(c).getString("script", Scripts.AUTO) ?: Scripts.AUTO
+    fun setScript(c: Context, v: String) = sp(c).edit().putString("script", v).apply()
+
     fun subY(c: Context): Int = sp(c).getInt("suby", -1)
     fun setSubY(c: Context, v: Int) = sp(c).edit().putInt("suby", v).apply()
 

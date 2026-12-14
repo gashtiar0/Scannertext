@@ -35,7 +35,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:gravity="center"
-            android:text="سەبتایتڵی ڤیدیۆ (یوتیوب و هتد) ڕاستەوخۆ دەکات بە کوردی"
+            android:text="سەبتایتڵی ڤیدیۆ بە هەر زمانێک بێت، ڕاستەوخۆ دەیکات بە کوردی سۆرانی"
             android:textColor="@color/muted"
             android:textSize="14sp" />
 
@@ -93,6 +93,26 @@
             android:padding="18dp">
 
             <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="زمانی سەبتایتڵی ڤیدیۆکە"
+                android:textColor="@color/text"
+                android:textStyle="bold" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnScript"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:layout_marginBottom="14dp"
+                android:backgroundTint="#2BFFFFFF"
+                android:minHeight="56dp"
+                android:text="خۆکار"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                app:cornerRadius="14dp" />
+
+            <TextView
                 android:id="@+id/sizeLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -147,7 +167,7 @@
             android:background="@drawable/field_bg"
             android:lineSpacingExtra="6dp"
             android:padding="18dp"
-            android:text="چۆن کار دەکات؟\n١. چالاککردن دابگرە، ڕێگەکان بدە، لە پەیامی تۆمارکردنی شاشەدا «Start now / دەستپێکردن» دابگرە (ئەگەر پرسی، «هەموو شاشە» یان ئەپی یوتیوب هەڵبژێرە).\n٢. ڤیدیۆکە لێ بدە و سەبتایتڵی ئینگلیزی (CC) هەڵبکە.\n٣. وەرگێڕانی کوردی لە سەرەوەی شاشە دەردەکەوێت. دەتوانیت بە پەنجە بیجوڵێنیت بۆ هەر شوێنێک.\n٤. دوگمە بازنەییەکە دابگرە بۆ ڕاگرتن یان دەستپێکردنەوە.\n٥. بۆ لابردن، دوگمەکە ڕابکێشە بۆ ✕ ی خوارەوە.\n\nتێبینی: بۆ وەرگێڕان پێویستی بە ئینتەرنێت هەیە."
+            android:text="چۆن کار دەکات؟\n١. چالاککردن دابگرە، ڕێگەکان بدە، لە پەیامی تۆمارکردنی شاشەدا «Start now / دەستپێکردن» دابگرە (ئەگەر پرسی، «هەموو شاشە» یان ئەپی یوتیوب هەڵبژێرە).\n٢. ڤیدیۆکە لێ بدە و سەبتایتڵ (CC) هەڵبکە، بە هەر زمانێک بێت.\n٣. وەرگێڕانی کوردی لە سەرەوەی شاشە دەردەکەوێت. دەتوانیت بە پەنجە بیجوڵێنیت بۆ هەر شوێنێک.\n٤. دوگمە بازنەییەکە دابگرە بۆ ڕاگرتن یان دەستپێکردنەوە.\n٥. بۆ لابردن، دوگمەکە ڕابکێشە بۆ ✕ ی خوارەوە.\n\nتێبینی: بۆ وەرگێڕان پێویستی بە ئینتەرنێت هەیە. «خۆکار» زۆربەی زمانەکان دەناسێتەوە؛ بۆ عەرەبی، فارسی و ڕووسی خۆت زمانەکە هەڵبژێرە."
             android:textColor="@color/text"
             android:textSize="14sp" />
     </LinearLayout>
