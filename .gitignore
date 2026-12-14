@@ -20,3 +20,11 @@ floatscan/local.properties
 floatscan/build.log
 floatscan/FloatScan.apk
 !floatscan/app/floatscan.jks
+
+translator/.gradle/
+translator/build/
+translator/app/build/
+translator/local.properties
+translator/build.log
+translator/Wergeran.apk
+!translator/app/wergeran.jks

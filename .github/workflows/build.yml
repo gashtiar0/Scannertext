@@ -6,6 +6,8 @@ on:
     paths-ignore:
       - 'floatscan/**'
       - '.github/workflows/floatscan.yml'
+      - 'translator/**'
+      - '.github/workflows/translator.yml'
   workflow_dispatch:
 
 permissions:
