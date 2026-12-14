@@ -319,6 +319,7 @@ class TranslateService : Service() {
         lastSource = source
 
         val translated = Translator.translate(source, src, dst)
+        if (translated == Translator.OTHER_LANGUAGE) return
         main.post { showSub(translated ?: "⚠️ وەرگێڕان نەکرا، ئینتەرنێت بپشکنە") }
     }
 

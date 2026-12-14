@@ -12,13 +12,16 @@ object Translator {
     }
 
     /** Blocking — call from a background thread. Returns null on failure. */
+    /** Marker result: the text is in another language than the chosen one → ignore it. */
+    const val OTHER_LANGUAGE = "\u0000other"
+
     fun translate(text: String, from: String, to: String): String? {
         val key = "$from>$to:$text"
         synchronized(cache) { cache[key]?.let { return it } }
         return try {
             val q = URLEncoder.encode(text, "UTF-8")
             val url = URL(
-                "https://translate.googleapis.com/translate_a/single?client=gtx&sl=$from&tl=$to&dt=t&q=$q"
+                "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=$to&dt=t&q=$q"
             )
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 connectTimeout = 5000
@@ -27,7 +30,17 @@ object Translator {
             }
             val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             conn.disconnect()
-            val parts = JSONArray(body).getJSONArray(0)
+            val root = JSONArray(body)
+            // Only the chosen caption language: skip lines detected as another language
+            // (short lines are kept, detection is unreliable on 1-3 words).
+            val detected = root.optString(2, "")
+            val words = text.split(Regex("\\s+")).size
+            if (from != "auto" && detected.isNotEmpty() && words >= 4 &&
+                !sameLang(detected, from)
+            ) {
+                return OTHER_LANGUAGE
+            }
+            val parts = root.getJSONArray(0)
             val sb = StringBuilder()
             for (i in 0 until parts.length()) {
                 val seg = parts.optJSONArray(i) ?: continue
@@ -39,5 +52,15 @@ object Translator {
         } catch (e: Exception) {
             null
         }
+    }
+
+    private fun sameLang(a: String, b: String): Boolean {
+        fun norm(x: String) = when (val l = x.lowercase()) {
+            "he" -> "iw"
+            "jv" -> "jw"
+            "zh", "zh-cn", "zh-tw" -> "zh"
+            else -> l
+        }
+        return norm(a) == norm(b)
     }
 }
