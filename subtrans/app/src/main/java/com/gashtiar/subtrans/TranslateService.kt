@@ -210,11 +210,14 @@ class TranslateService : Service() {
             .build()
         val micOk = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
-        if (Build.VERSION.SDK_INT >= 30 && micOk && Prefs.listen(this)) {
-            startForeground(
-                NOTIF_ID, n,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-            )
+        if (Build.VERSION.SDK_INT >= 30 && micOk && Prefs.listen(this) && runCatching {
+                startForeground(
+                    NOTIF_ID, n,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                )
+            }.isSuccess
+        ) {
+            // started with microphone type
         } else if (Build.VERSION.SDK_INT >= 29) {
             startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
         } else {
@@ -393,7 +396,8 @@ class TranslateService : Service() {
             audio = AudioListener(this, p, { speechLocale() }, { text -> onSpeech(text) }, { msg ->
                 Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
             }).also { it.start() }
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            runCatching { audio?.stop() }
             audio = null
         }
     }
@@ -447,7 +451,7 @@ class TranslateService : Service() {
         val brightShare = bright.toFloat() / total
         val centre = (box.left + box.right) / 2f
         val centred = abs(centre - bmp.width / 2f) < bmp.width * 0.22f
-        return darkShare >= 0.38f && brightShare >= 0.04f && centred
+        return darkShare >= 0.30f && brightShare >= 0.03f && centred
     }
 
     private fun similar(a: String, b: String): Boolean {

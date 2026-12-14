@@ -46,6 +46,7 @@ class AudioListener(
     @Volatile private var running = false
     @Volatile private var out: OutputStream? = null
     private var recognizer: SpeechRecognizer? = null
+    private var readEnd: ParcelFileDescriptor? = null
     private var sessionLanguage = ""
 
     @SuppressLint("MissingPermission")
@@ -71,7 +72,7 @@ class AudioListener(
         thread = Thread {
             val buf = ByteArray(3200) // 100 ms
             while (running) {
-                val n = rec.read(buf, 0, buf.size)
+                val n = try { rec.read(buf, 0, buf.size) } catch (_: Throwable) { break }
                 if (n > 0) {
                     try {
                         out?.write(buf, 0, n)
@@ -92,6 +93,8 @@ class AudioListener(
         recognizer = null
         runCatching { out?.close() }
         out = null
+        runCatching { readEnd?.close() }
+        readEnd = null
         runCatching { record?.stop() }
         runCatching { record?.release() }
         record = null
@@ -109,8 +112,11 @@ class AudioListener(
         if (!running) return
         val pipe = ParcelFileDescriptor.createPipe()
         val old = out
+        val oldRead = readEnd
         out = ParcelFileDescriptor.AutoCloseOutputStream(pipe[1])
+        readEnd = pipe[0]
         runCatching { old?.close() }
+        runCatching { oldRead?.close() }
         sessionLanguage = language()
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -124,10 +130,9 @@ class AudioListener(
         }
         try {
             recognizer?.startListening(intent)
-        } catch (e: Exception) {
-            restart(2000)
+        } catch (e: Throwable) {
+            restart(3000)
         }
-        runCatching { pipe[0].close() } // the recogniser holds its own copy
     }
 
     private fun restart(delay: Long) {

@@ -48,7 +48,8 @@ class MainActivity : AppCompatActivity() {
                 ContextCompat.startForegroundService(this, i)
                 status.postDelayed({ refresh() }, 400)
                 Toast.makeText(this, "چالاک کرا ✓ ئێستا ڤیدیۆکەت بکەرەوە و سەبتایتڵ (CC) هەڵبکە", Toast.LENGTH_LONG).show()
-                moveTaskToBack(true)
+                // let the service start while we are still in the foreground (needed for audio on Android 14+)
+                status.postDelayed({ moveTaskToBack(true) }, 1200)
             } else {
                 Toast.makeText(this, "پێویستە ڕێگە بە خوێندنەوەی شاشە بدەیت", Toast.LENGTH_LONG).show()
             }
@@ -205,9 +206,35 @@ class MainActivity : AppCompatActivity() {
         override fun onStopTrackingTouch(s: SeekBar?) {}
     }
 
+    private fun showLastCrash() {
+        val f = java.io.File(filesDir, "crash.txt")
+        if (!f.exists()) return
+        val report = runCatching { f.readText() }.getOrDefault("")
+        f.delete()
+        if (report.isBlank()) return
+        val tv = TextView(this).apply {
+            text = report
+            textSize = 11f
+            setTextIsSelectable(true)
+            setPadding(40, 20, 40, 20)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("⚠️ ئەپەکە پێشتر داخرا")
+            .setMessage("ئەم ڕاپۆرتە کۆپی بکە و بینێرە بۆ چاککردنی کێشەکە:")
+            .setView(android.widget.ScrollView(this).apply { addView(tv) })
+            .setPositiveButton("کۆپی") { _, _ ->
+                val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("crash", report))
+                Toast.makeText(this, "کۆپی کرا ✓", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("داخستن", null)
+            .show()
+    }
+
     override fun onResume() {
         super.onResume()
         refresh()
+        showLastCrash()
         if (pendingEnable) {
             pendingEnable = false
             if (Settings.canDrawOverlays(this)) onEnable()
