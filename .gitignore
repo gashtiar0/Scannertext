@@ -13,3 +13,10 @@ android/local.properties
 android/**/GeneratedPluginRegistrant.java
 android/key.properties
 *.jks
+floatscan/.gradle/
+floatscan/build/
+floatscan/app/build/
+floatscan/local.properties
+floatscan/build.log
+floatscan/FloatScan.apk
+!floatscan/app/floatscan.jks
