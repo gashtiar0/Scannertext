@@ -1,0 +1,36 @@
+name: scannertext
+description: "Smart Scanner — QR/barcode scanner, OCR, barcode generator and document scanner."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  mobile_scanner: ^6.0.2
+  google_mlkit_text_recognition: ^0.14.0
+  google_mlkit_document_scanner: ^0.3.0
+  image_picker: ^1.1.2
+  barcode_widget: ^2.0.4
+  share_plus: ^10.1.2
+  path_provider: ^2.1.4
+  shared_preferences: ^2.3.2
+  url_launcher: ^6.3.1
+  gal: ^2.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_launcher_icons: ^0.14.1
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/icon.png"
+  adaptive_icon_background: "#0A0E1A"
+  adaptive_icon_foreground: "assets/icon_fg.png"
+
+flutter:
+  uses-material-design: true
