@@ -24,14 +24,20 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.materialswitch.MaterialSwitch
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var status: TextView
     private var pendingEnable = false
 
-    private val notifPermission =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { askCapture() }
+    private var askedPermissions = false
+
+    private val permissions =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { askCapture() }
+
+    private fun granted(p: String) =
+        ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
 
     private val capture =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -105,18 +111,56 @@ class MainActivity : AppCompatActivity() {
             applySize(p + 14)
         })
 
-        val regionLabel = findViewById<TextView>(R.id.regionLabel)
-        val regionBar = findViewById<SeekBar>(R.id.regionBar)
-        fun applyRegion(v: Int) {
-            regionLabel.text = if (v >= 100) "ناوچەی خوێندنەوە: هەموو شاشە"
-            else "ناوچەی خوێندنەوە: $v٪ ی خوارەوەی شاشە"
+        findViewById<MaterialButton>(R.id.btnRegion).setOnClickListener {
+            if (!TranslateService.running) {
+                Toast.makeText(this, "سەرەتا چالاکی بکە، پاشان پەنجە لەسەر دوگمە بازنەییەکە ڕابگرە", Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
+            startService(Intent(this, TranslateService::class.java).setAction(TranslateService.ACTION_EDIT_REGION))
+            moveTaskToBack(true)
         }
-        regionBar.progress = Prefs.region(this) - 20
-        applyRegion(Prefs.region(this))
-        regionBar.setOnSeekBarChangeListener(simpleListener { p ->
-            Prefs.setRegion(this, p + 20)
-            applyRegion(p + 20)
-        })
+        findViewById<MaterialSwitch>(R.id.swCaptions).apply {
+            isChecked = Prefs.captionsOnly(this@MainActivity)
+            setOnCheckedChangeListener { _, v -> Prefs.setCaptionsOnly(this@MainActivity, v) }
+        }
+        findViewById<MaterialSwitch>(R.id.swListen).apply {
+            isChecked = Prefs.listen(this@MainActivity) && Build.VERSION.SDK_INT >= 33
+            isEnabled = Build.VERSION.SDK_INT >= 33
+            setOnCheckedChangeListener { _, v -> Prefs.setListen(this@MainActivity, v) }
+        }
+
+        val apiKey = findViewById<EditText>(R.id.apiKey)
+        val keyStatus = findViewById<TextView>(R.id.keyStatus)
+        fun showKeyStatus() {
+            keyStatus.text = if (Prefs.apiKey(this).isEmpty()) "ئێستا: وەرگێڕی Google"
+            else "ئێستا: ✨ Claude AI (کلیل پاشەکەوت کراوە)"
+        }
+        apiKey.setText(Prefs.apiKey(this))
+        showKeyStatus()
+        findViewById<MaterialButton>(R.id.btnSaveKey).setOnClickListener {
+            val k = apiKey.text.toString().trim()
+            if (k.isNotEmpty() && !k.startsWith("sk-ant-")) {
+                Toast.makeText(this, "کلیلەکە دروست نییە، دەبێت بە sk-ant- دەست پێبکات", Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
+            Prefs.setApiKey(this, k)
+            showKeyStatus()
+            if (k.isEmpty()) {
+                Toast.makeText(this, "کلیل سڕایەوە، وەرگێڕی Google بەکاردێت", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            keyStatus.text = "خەریکی تاقیکردنەوەی کلیلە..."
+            Thread {
+                val r = Translator.translateClaude(k, "Good morning, my friend.", "English", "Kurdish Sorani")
+                runOnUiThread {
+                    if (r != null && r != Translator.OTHER_LANGUAGE) {
+                        keyStatus.text = "✓ کلیل کار دەکات: $r"
+                    } else {
+                        keyStatus.text = "✗ کلیل کار ناکات: ${Translator.lastClaudeError ?: ""}"
+                    }
+                }
+            }.start()
+        }
     }
 
     /** Searchable list dialog for ~130 languages. */
@@ -181,11 +225,14 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
             return
         }
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        val needed = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (!granted(Manifest.permission.POST_NOTIFICATIONS)) needed += Manifest.permission.POST_NOTIFICATIONS
+            if (Prefs.listen(this) && !granted(Manifest.permission.RECORD_AUDIO)) needed += Manifest.permission.RECORD_AUDIO
+        }
+        if (needed.isNotEmpty() && !askedPermissions) {
+            askedPermissions = true
+            permissions.launch(needed.toTypedArray())
             return
         }
         askCapture()

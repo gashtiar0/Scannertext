@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
+import android.graphics.Rect
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -53,13 +54,16 @@ class ScriptOcr(private val context: Context) {
     /** Called (on the worker thread) when a language model must be downloaded first. */
     var onDownload: ((String) -> Unit)? = null
 
-    fun lines(bmp: Bitmap, script: String): List<String> = when {
-        script.startsWith("tess:") -> tesseract(bmp, script.removePrefix("tess:"))
+    /** A recognised line and its box in the bitmap (null for Tesseract). */
+    data class Line(val text: String, val box: Rect?)
+
+    fun lines(bmp: Bitmap, script: String): List<Line> = when {
+        script.startsWith("tess:") -> tesseract(bmp, script.removePrefix("tess:")).map { Line(it, null) }
         else -> {
             val r = Tasks.await(mlClient(script).process(InputImage.fromBitmap(bmp, 0)))
             r.textBlocks.flatMap { it.lines }
                 .sortedBy { it.boundingBox?.top ?: 0 }
-                .map { it.text.trim() }
+                .map { Line(it.text.trim(), it.boundingBox) }
         }
     }
 

@@ -182,23 +182,94 @@
                 android:textColor="#FFFFFF"
                 android:textStyle="bold" />
 
-            <TextView
-                android:id="@+id/regionLabel"
-                android:layout_width="wrap_content"
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnRegion"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
-                android:text="ناوچەی خوێندنەوە: ٣٥٪ ی خوارەوەی شاشە"
-                android:textColor="@color/text"
-                android:textStyle="bold" />
+                android:layout_marginTop="16dp"
+                android:backgroundTint="#2BFFFFFF"
+                android:minHeight="56dp"
+                android:text="📐 دیاریکردنی شوێنی کاپشنی ڤیدیۆ"
+                android:textColor="#FFFFFF"
+                android:textSize="15sp"
+                app:cornerRadius="14dp" />
 
-            <SeekBar
-                android:id="@+id/regionBar"
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/swCaptions"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="تەنها کاپشنی ڤیدیۆ (نووسینی سپی لەسەر پاشبنەمای ڕەش، وەک CC ی یوتیوب)"
+                android:textColor="@color/text"
+                android:textSize="14sp" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/swListen"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:max="80"
-                android:progressTint="@color/cyan"
-                android:thumbTint="@color/cyan" />
+                android:text="🔊 ئەگەر کاپشن نەبوو، گوێ لە دەنگی فیلمەکە بگرە (Android 13+)"
+                android:textColor="@color/text"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:background="@drawable/field_bg"
+            android:orientation="vertical"
+            android:padding="18dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="✨ وەرگێڕانی زیرەک (Claude AI)"
+                android:textColor="@color/text"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="کوردییەکی ڕەوان و جوان، نەک وشە بە وشە. کلیلی API ی Anthropic لێرە دابنێ (ئارەزوومەندانە؛ بەبێ کلیل وەرگێڕی Google بەکاردێت)."
+                android:textColor="@color/muted"
+                android:textSize="13sp" />
+
+            <EditText
+                android:id="@+id/apiKey"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/field_bg"
+                android:hint="sk-ant-..."
+                android:importantForAutofill="no"
+                android:inputType="textPassword"
+                android:padding="14dp"
+                android:singleLine="true"
+                android:textColor="@color/text"
+                android:textColorHint="@color/muted"
+                android:textDirection="ltr" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSaveKey"
+                android:layout_width="match_parent"
+                android:layout_height="54dp"
+                android:layout_marginTop="10dp"
+                android:backgroundTint="@color/violet"
+                android:text="پاشەکەوتکردنی کلیل"
+                android:textColor="#FFFFFF"
+                app:cornerRadius="14dp" />
+
+            <TextView
+                android:id="@+id/keyStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text=""
+                android:textColor="@color/muted"
+                android:textSize="13sp" />
         </LinearLayout>
 
         <TextView
@@ -208,7 +279,7 @@
             android:background="@drawable/field_bg"
             android:lineSpacingExtra="6dp"
             android:padding="18dp"
-            android:text="چۆن کار دەکات؟\n١. چالاککردن دابگرە، ڕێگەکان بدە، لە پەیامی تۆمارکردنی شاشەدا «Start now / دەستپێکردن» دابگرە (ئەگەر پرسی، «هەموو شاشە» یان ئەپی یوتیوب هەڵبژێرە).\n٢. ڤیدیۆکە لێ بدە و سەبتایتڵ (CC) هەڵبکە، بە هەر زمانێک بێت.\n٣. وەرگێڕانەکە لە سەرەوەی شاشە دەردەکەوێت. دەتوانیت بە پەنجە بیجوڵێنیت بۆ هەر شوێنێک.\n٤. دوگمە بازنەییەکە دابگرە بۆ ڕاگرتن یان دەستپێکردنەوە.\n٥. بۆ لابردن، دوگمەکە ڕابکێشە بۆ ✕ ی خوارەوە.\n\nتێبینی: بۆ وەرگێڕان پێویستی بە ئینتەرنێت هەیە. «خۆکار» زمانە لاتینییەکان، چینی، ژاپۆنی، کۆری و هیندی دەناسێتەوە؛ بۆ زمانەکانی تر (عەرەبی، فارسی، ڕووسی و هتد) خۆت زمانی سەبتایتڵەکە هەڵبژێرە. هەندێک زمان یەکەمجار مۆدێلێکی بچووک دادەبەزێنن."
+            android:text="چۆن کار دەکات؟\n١. چالاککردن دابگرە، ڕێگەکان بدە، لە پەیامی تۆمارکردنی شاشەدا «Start now / دەستپێکردن» دابگرە (ئەگەر پرسی، «هەموو شاشە» یان ئەپی یوتیوب هەڵبژێرە).\n٢. ڤیدیۆکە لێ بدە و سەبتایتڵ (CC) هەڵبکە، بە هەر زمانێک بێت.\n٣. وەرگێڕانەکە لە سەرەوەی شاشە دەردەکەوێت. دەتوانیت بە پەنجە بیجوڵێنیت بۆ هەر شوێنێک.\n٤. دوگمە بازنەییەکە دابگرە بۆ ڕاگرتن یان دەستپێکردنەوە.\n٥. پەنجە لەسەر دوگمە بازنەییەکە ڕابگرە بۆ دیاریکردنی شوێنی کاپشن لەسەر ڤیدیۆکە.\n٦. بۆ لابردن، دوگمەکە ڕابکێشە بۆ ✕ ی خوارەوە.\n\nتێبینی: بۆ وەرگێڕان پێویستی بە ئینتەرنێت هەیە. «خۆکار» زمانە لاتینییەکان، چینی، ژاپۆنی، کۆری و هیندی دەناسێتەوە؛ بۆ زمانەکانی تر (عەرەبی، فارسی، ڕووسی و هتد) خۆت زمانی سەبتایتڵەکە هەڵبژێرە. هەندێک زمان یەکەمجار مۆدێلێکی بچووک دادەبەزێنن."
             android:textColor="@color/text"
             android:textSize="14sp" />
     </LinearLayout>
