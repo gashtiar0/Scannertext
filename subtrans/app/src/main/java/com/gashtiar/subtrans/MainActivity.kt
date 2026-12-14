@@ -140,7 +140,7 @@ class MainActivity : AppCompatActivity() {
         apiKey.setText(Prefs.apiKey(this))
         showKeyStatus()
         findViewById<MaterialButton>(R.id.btnSaveKey).setOnClickListener {
-            val k = apiKey.text.toString().trim()
+            val k = apiKey.text.toString().replace(Regex("\\s"), "")
             if (k.isNotEmpty() && Translator.engineOf(k) == null) {
                 Toast.makeText(this, "کلیلەکە دروست نییە: کلیلی Gemini بە AIza دەست پێدەکات، هی Claude بە sk-ant-", Toast.LENGTH_LONG).show()
                 return@setOnClickListener

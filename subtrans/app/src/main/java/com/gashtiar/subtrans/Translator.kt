@@ -68,9 +68,9 @@ object Translator {
 
     /** Which AI a key belongs to: "claude", "gemini" or null. */
     fun engineOf(key: String): String? = when {
+        key.isBlank() -> null
         key.startsWith("sk-ant-") -> "claude"
-        key.startsWith("AIza") -> "gemini"
-        else -> null
+        else -> "gemini" // AIza... and any newer Google key format
     }
 
     /** Translate with whichever AI the key belongs to. */
