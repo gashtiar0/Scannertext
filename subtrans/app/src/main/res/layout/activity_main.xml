@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/main_bg"
+    android:fillViewport="true"
+    android:fitsSystemWindows="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:layoutDirection="rtl"
+        android:orientation="vertical"
+        android:padding="26dp">
+
+        <ImageView
+            android:layout_width="104dp"
+            android:layout_height="104dp"
+            android:contentDescription="@null"
+            android:src="@mipmap/ic_launcher" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="وەرگێڕی شاشە"
+            android:textColor="@color/text"
+            android:textSize="29sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center"
+            android:text="سەبتایتڵی ڤیدیۆ (یوتیوب و هتد) ڕاستەوخۆ دەکات بە کوردی"
+            android:textColor="@color/muted"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/status"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="22dp"
+            android:background="@drawable/status_off"
+            android:paddingHorizontal="18dp"
+            android:paddingVertical="8dp"
+            android:text="● ناچالاکە"
+            android:textColor="@color/text"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnEnable"
+            android:layout_width="match_parent"
+            android:layout_height="66dp"
+            android:layout_marginTop="24dp"
+            android:backgroundTint="@color/green"
+            android:text="چالاککردن"
+            android:textColor="#FFFFFF"
+            android:textSize="19sp"
+            android:textStyle="bold"
+            app:cornerRadius="20dp"
+            app:icon="@drawable/ic_translate"
+            app:iconGravity="textStart"
+            app:iconPadding="10dp"
+            app:iconSize="24dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnDisable"
+            android:layout_width="match_parent"
+            android:layout_height="66dp"
+            android:layout_marginTop="12dp"
+            android:backgroundTint="@color/red"
+            android:text="ناچالاککردن"
+            android:textColor="#FFFFFF"
+            android:textSize="19sp"
+            android:textStyle="bold"
+            app:cornerRadius="20dp"
+            app:icon="@drawable/ic_close"
+            app:iconGravity="textStart"
+            app:iconPadding="10dp"
+            app:iconSize="22dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:background="@drawable/field_bg"
+            android:orientation="vertical"
+            android:padding="18dp">
+
+            <TextView
+                android:id="@+id/sizeLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="قەبارەی نووسینی کوردی: 20"
+                android:textColor="@color/text"
+                android:textStyle="bold" />
+
+            <SeekBar
+                android:id="@+id/sizeBar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:max="22"
+                android:progressTint="@color/cyan"
+                android:thumbTint="@color/cyan" />
+
+            <TextView
+                android:id="@+id/sample"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/sub_bg"
+                android:gravity="center"
+                android:padding="10dp"
+                android:text="ئەمە نموونەی سەبتایتڵی کوردییە"
+                android:textColor="#FFFFFF"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/regionLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:text="ناوچەی خوێندنەوە: ٣٥٪ ی خوارەوەی شاشە"
+                android:textColor="@color/text"
+                android:textStyle="bold" />
+
+            <SeekBar
+                android:id="@+id/regionBar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:max="80"
+                android:progressTint="@color/cyan"
+                android:thumbTint="@color/cyan" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:background="@drawable/field_bg"
+            android:lineSpacingExtra="6dp"
+            android:padding="18dp"
+            android:text="چۆن کار دەکات؟\n١. چالاککردن دابگرە، ڕێگەکان بدە، لە پەیامی تۆمارکردنی شاشەدا «Start now / دەستپێکردن» دابگرە (ئەگەر پرسی، «هەموو شاشە» یان ئەپی یوتیوب هەڵبژێرە).\n٢. ڤیدیۆکە لێ بدە و سەبتایتڵی ئینگلیزی (CC) هەڵبکە.\n٣. وەرگێڕانی کوردی لە سەرەوەی شاشە دەردەکەوێت. دەتوانیت بە پەنجە بیجوڵێنیت بۆ هەر شوێنێک.\n٤. دوگمە بازنەییەکە دابگرە بۆ ڕاگرتن یان دەستپێکردنەوە.\n٥. بۆ لابردن، دوگمەکە ڕابکێشە بۆ ✕ ی خوارەوە.\n\nتێبینی: بۆ وەرگێڕان پێویستی بە ئینتەرنێت هەیە."
+            android:textColor="@color/text"
+            android:textSize="14sp" />
+    </LinearLayout>
+</ScrollView>

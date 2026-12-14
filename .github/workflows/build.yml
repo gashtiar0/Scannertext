@@ -8,6 +8,8 @@ on:
       - '.github/workflows/floatscan.yml'
       - 'translator/**'
       - '.github/workflows/translator.yml'
+      - 'subtrans/**'
+      - '.github/workflows/subtrans.yml'
   workflow_dispatch:
 
 permissions:

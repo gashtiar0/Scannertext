@@ -28,3 +28,10 @@ translator/local.properties
 translator/build.log
 translator/Wergeran.apk
 !translator/app/wergeran.jks
+subtrans/.gradle/
+subtrans/build/
+subtrans/app/build/
+subtrans/local.properties
+subtrans/build.log
+subtrans/SubTrans.apk
+!subtrans/app/subtrans.jks
