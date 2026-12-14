@@ -50,7 +50,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: SmartScanner-apk
-          path: dist/SmartScanner.apk
+          path: dist/*.apk
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
@@ -58,6 +58,8 @@ jobs:
           tag_name: v1.0.${{ github.run_number }}
           name: Smart Scanner v1.0.${{ github.run_number }}
           body: |
-            📱 دابەزاندنی APK: فایلی `SmartScanner.apk` لە خوارەوە دابگرە و لە مۆبایلەکەت دایبمەزرێنە.
-          files: dist/SmartScanner.apk
+            📱 **SmartScanner.apk** بۆ زۆربەی مۆبایلەکان (64-bit) دابگرە و دایبمەزرێنە.
+            📦 **SmartScanner-old-phones.apk** تەنها بۆ مۆبایلی کۆن (32-bit).
+            پێویستی بە Android 6.0 یان نوێتر هەیە.
+          files: dist/*.apk
           make_latest: true

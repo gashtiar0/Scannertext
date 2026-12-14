@@ -43,8 +43,9 @@ echo "----- settings gradle -----"; cat android/settings.gradle* android/gradle/
 flutter pub get
 dart run flutter_launcher_icons
 
-flutter build apk --release
+flutter build apk --release --split-per-abi --target-platform android-arm64,android-arm
 
 mkdir -p dist
-cp build/app/outputs/flutter-apk/app-release.apk dist/SmartScanner.apk
+cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/SmartScanner.apk
+cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk dist/SmartScanner-old-phones.apk
 ls -la dist
