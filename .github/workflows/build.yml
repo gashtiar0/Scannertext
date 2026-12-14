@@ -26,6 +26,7 @@ jobs:
           cache: true
 
       - name: Build release APK
+        shell: bash
         run: |
           chmod +x ci/build.sh
           ci/build.sh 2>&1 | tee build.log
