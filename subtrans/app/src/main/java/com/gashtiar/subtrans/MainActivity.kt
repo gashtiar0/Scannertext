@@ -158,7 +158,17 @@ class MainActivity : AppCompatActivity() {
                     if (r != null && r != Translator.OTHER_LANGUAGE) {
                         keyStatus.text = "✓ کلیل کار دەکات: $r"
                     } else {
-                        keyStatus.text = "✗ کلیل کار ناکات: ${Translator.lastClaudeError ?: ""}"
+                        val err = Translator.lastClaudeError ?: ""
+                        val hint = when {
+                            err.contains("API_KEY_INVALID") || err.contains("API key not valid") -> "کلیلەکە هەڵەیە یان سڕاوەتەوە. کلیلێکی نوێ دروست بکە."
+                            err.contains("HTTP 401") || err.contains("UNAUTHENTICATED") -> "کلیلەکە ڕەتکرایەوە. لە AI Studio کلیلێکی نوێ دروست بکە و دووبارە تاقی بکەرەوە."
+                            err.contains("HTTP 403") || err.contains("PERMISSION_DENIED") -> "Gemini API بۆ ئەم پرۆژەیە چالاک نییە."
+                            err.contains("HTTP 429") || err.contains("RESOURCE_EXHAUSTED") -> "سنووری بێبەرامبەر تەواو بووە یان زۆر خێرا داواکراوە. کەمێک چاوەڕێ بکە."
+                            err.contains("ئینتەرنێت") -> "ئینتەرنێت نییە یان سێرڤەرەکە نەگەیشت."
+                            else -> ""
+                        }
+                        keyStatus.text = "✗ کلیل کار ناکات. $hint\n\nوردەکاری (کۆپی بکە و بینێرە): $err"
+                        keyStatus.setTextIsSelectable(true)
                     }
                 }
             }.start()

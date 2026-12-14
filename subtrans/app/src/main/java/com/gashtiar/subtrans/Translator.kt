@@ -102,72 +102,102 @@ object Translator {
         while (history.size > 3) history.removeFirst()
     }
 
-    private val geminiModels = listOf("gemini-3.8-flash", "gemini-flash-latest")
-    @Volatile private var geminiModel = 0
+    private val geminiModels = listOf(
+        "gemini-3.8-flash", "gemini-flash-latest", "gemini-3.6-flash",
+        "gemini-3.5-flash-lite", "gemini-flash-lite-latest"
+    )
 
-    /** Natural translation with Google Gemini (key from aistudio.google.com). */
+    /** The model / auth / thinking combination that worked last time (-1 = not found yet). */
+    @Volatile private var geminiCombo = -1
+
+    private data class GeminiTry(val model: String, val keyInUrl: Boolean, val minimal: Boolean)
+
+    private val geminiTries: List<GeminiTry> = geminiModels.flatMap { m ->
+        listOf(GeminiTry(m, false, true), GeminiTry(m, false, false), GeminiTry(m, true, false))
+    }
+
+    /** Natural translation with Google Gemini (key from aistudio.google.com, AIza... or AQ....). */
     fun translateGemini(apiKey: String, text: String, fromName: String, toName: String): String? {
         val key = "gemini:$fromName>$toName:$text"
         synchronized(cache) { cache[key]?.let { return it } }
         val (system, user) = prompts(text, fromName, toName)
-        var attempt = 0
-        var minimalThinking = true
-        while (attempt < 4) {
-            attempt++
-            try {
-                val gen = org.json.JSONObject().put("maxOutputTokens", 400).put("temperature", 0.3)
-                if (minimalThinking) gen.put("thinkingConfig", org.json.JSONObject().put("thinkingLevel", "minimal"))
-                val body = org.json.JSONObject()
-                    .put("systemInstruction", org.json.JSONObject().put("parts",
-                        JSONArray().put(org.json.JSONObject().put("text", system))))
-                    .put("contents", JSONArray().put(org.json.JSONObject().put("role", "user").put("parts",
-                        JSONArray().put(org.json.JSONObject().put("text", user)))))
-                    .put("generationConfig", gen)
-                    .toString()
-                val model = geminiModels[geminiModel.coerceIn(0, geminiModels.size - 1)]
-                val conn = (URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
-                    .openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    doOutput = true
-                    connectTimeout = 8000
-                    readTimeout = 15000
-                    setRequestProperty("Content-Type", "application/json")
-                    setRequestProperty("x-goog-api-key", apiKey)
-                }
-                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-                val code = conn.responseCode
-                if (code !in 200..299) {
-                    val err = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
-                    conn.disconnect()
-                    lastClaudeError = "HTTP $code ${err.take(180)}"
-                    when {
-                        code == 404 && geminiModel < geminiModels.size - 1 -> { geminiModel++; continue }
-                        code == 400 && minimalThinking && err.contains("thinking", true) -> { minimalThinking = false; continue }
-                        else -> return null
-                    }
-                }
-                val resp = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                conn.disconnect()
-                val parts = org.json.JSONObject(resp).getJSONArray("candidates").getJSONObject(0)
-                    .getJSONObject("content").getJSONArray("parts")
-                val sb = StringBuilder()
-                for (i in 0 until parts.length()) {
-                    val part = parts.getJSONObject(i)
-                    if (!part.optBoolean("thought", false)) sb.append(part.optString("text"))
-                }
-                val out = sb.toString().trim()
+
+        val order = if (geminiCombo >= 0) listOf(geminiCombo) + geminiTries.indices.filter { it != geminiCombo }
+        else geminiTries.indices.toList()
+        val errors = LinkedHashMap<String, String>()
+        for (i in order) {
+            val t = geminiTries[i]
+            val r = geminiCall(apiKey, t, system, user)
+            if (r.ok) {
+                geminiCombo = i
+                val out = r.text.trim()
                 if (out == "SKIP") return OTHER_LANGUAGE
                 if (out.isEmpty()) return null
                 remember(text)
                 synchronized(cache) { cache[key] = out }
                 lastClaudeError = null
                 return out
-            } catch (e: Exception) {
-                lastClaudeError = e.message
-                return null
             }
+            errors[t.model] = r.text
+            // network down: no point trying more combinations
+            if (r.code == -1) break
+            // once a working combination is known, don't hammer the API on every line
+            if (geminiCombo >= 0 && r.code != 404) break
         }
+        lastClaudeError = errors.entries.firstOrNull { !it.value.contains("HTTP 404") }?.let { "${it.key}: ${it.value}" }
+            ?: errors.entries.firstOrNull()?.let { "${it.key}: ${it.value}" }
         return null
+    }
+
+    private data class CallResult(val ok: Boolean, val code: Int, val text: String)
+
+    private fun geminiCall(apiKey: String, t: GeminiTry, system: String, user: String): CallResult = try {
+        val gen = org.json.JSONObject().put("maxOutputTokens", 600).put("temperature", 0.3)
+        if (t.minimal) gen.put("thinkingConfig", org.json.JSONObject().put("thinkingLevel", "minimal"))
+        val body = org.json.JSONObject()
+            .put("systemInstruction", org.json.JSONObject().put("parts",
+                JSONArray().put(org.json.JSONObject().put("text", system))))
+            .put("contents", JSONArray().put(org.json.JSONObject().put("role", "user").put("parts",
+                JSONArray().put(org.json.JSONObject().put("text", user)))))
+            .put("generationConfig", gen)
+            .toString()
+        val base = "https://generativelanguage.googleapis.com/v1beta/models/${t.model}:generateContent"
+        val url = if (t.keyInUrl) "$base?key=${URLEncoder.encode(apiKey, "UTF-8")}" else base
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            doOutput = true
+            connectTimeout = 8000
+            readTimeout = 20000
+            setRequestProperty("Content-Type", "application/json")
+            if (!t.keyInUrl) setRequestProperty("x-goog-api-key", apiKey)
+        }
+        conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+        val code = conn.responseCode
+        if (code !in 200..299) {
+            val err = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+            conn.disconnect()
+            val msg = runCatching {
+                org.json.JSONObject(err).getJSONObject("error").let { e ->
+                    "${e.optString("status")} ${e.optString("message")}"
+                }
+            }.getOrDefault(err)
+            CallResult(false, code, "HTTP $code ${msg.take(220)}")
+        } else {
+            val resp = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            conn.disconnect()
+            val parts = org.json.JSONObject(resp).getJSONArray("candidates").getJSONObject(0)
+                .getJSONObject("content").getJSONArray("parts")
+            val sb = StringBuilder()
+            for (i in 0 until parts.length()) {
+                val part = parts.getJSONObject(i)
+                if (!part.optBoolean("thought", false)) sb.append(part.optString("text"))
+            }
+            CallResult(true, code, sb.toString())
+        }
+    } catch (e: java.io.IOException) {
+        CallResult(false, -1, "ئینتەرنێت: ${e.message}")
+    } catch (e: Exception) {
+        CallResult(false, 0, e.message ?: e.toString())
     }
 
     /**
