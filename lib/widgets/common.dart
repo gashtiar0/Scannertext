@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
@@ -69,10 +67,8 @@ class GlassCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: Material(
-          color: tint ?? Colors.white.withOpacity(0.06),
+      child: Material(
+          color: tint ?? Colors.white.withOpacity(0.07),
           child: InkWell(
             onTap: onTap,
             onLongPress: onLongPress,
@@ -85,7 +81,6 @@ class GlassCard extends StatelessWidget {
               child: child,
             ),
           ),
-        ),
       ),
     );
   }

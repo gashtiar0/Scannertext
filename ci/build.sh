@@ -36,6 +36,31 @@ for f in android/settings.gradle android/settings.gradle.kts; do
 done
 sed -i -E 's#gradle-[0-9.]+-(all|bin)\.zip#gradle-8.11.1-all.zip#' android/gradle/wrapper/gradle-wrapper.properties
 
+# 6) Tesseract4Android (JitPack) for Kurdish / Arabic OCR
+python3 - <<'PY'
+import os, re
+for f, line in (("android/build.gradle", "        maven { url 'https://jitpack.io' }"),
+                ("android/build.gradle.kts", '        maven { url = uri("https://jitpack.io") }')):
+    if not os.path.exists(f):
+        continue
+    s = open(f).read()
+    if "jitpack" not in s:
+        i = s.find("allprojects")
+        j = s.find("mavenCentral()", i)
+        assert i >= 0 and j >= 0, "allprojects/mavenCentral not found in " + f
+        j += len("mavenCentral()")
+        s = s[:j] + "\n" + line + s[j:]
+        open(f, "w").write(s)
+for f, dep in (("android/app/build.gradle", "    implementation 'cz.adaptech.tesseract4android:tesseract4android-openmp:4.9.0'"),
+               ("android/app/build.gradle.kts", '    implementation("cz.adaptech.tesseract4android:tesseract4android-openmp:4.9.0")')):
+    if os.path.exists(f):
+        s = open(f).read()
+        if "tesseract4android" not in s:
+            s += "\ndependencies {\n" + dep + "\n}\n"
+            open(f, "w").write(s)
+PY
+cat android/build.gradle* || true
+
 echo "----- AndroidManifest.xml -----"; cat "$MANIFEST"
 echo "----- app gradle -----"; cat android/app/build.gradle* || true
 echo "----- settings gradle -----"; cat android/settings.gradle* android/gradle/wrapper/gradle-wrapper.properties || true

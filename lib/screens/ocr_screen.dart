@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../services/content.dart';
 import '../services/history_store.dart';
+import '../services/tesseract_ocr.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'generate_screen.dart';
@@ -19,7 +20,22 @@ class OcrScreen extends StatefulWidget {
   State<OcrScreen> createState() => _OcrScreenState();
 }
 
+class _OcrLang {
+  final String id; // 'mlkit' or a Tesseract language string
+  final String label;
+  const _OcrLang(this.id, this.label);
+}
+
+const _langs = [
+  _OcrLang('ckb', 'کوردی'),
+  _OcrLang('ckb+eng', 'کوردی + English'),
+  _OcrLang('ara', 'عەرەبی'),
+  _OcrLang('mlkit', 'English / لاتینی'),
+];
+
 class _OcrScreenState extends State<OcrScreen> {
+  String _lang = 'ckb';
+  List<String> _lastPaths = [];
   final TextRecognizer _recognizer =
       TextRecognizer(script: TextRecognitionScript.latin);
   final TextEditingController _text = TextEditingController();
@@ -55,14 +71,20 @@ class _OcrScreenState extends State<OcrScreen> {
   Future<void> _process(List<String> paths) async {
     setState(() {
       _imagePath = paths.first;
+      _lastPaths = paths;
       _busy = true;
     });
     try {
       final parts = <String>[];
       for (var i = 0; i < paths.length; i++) {
-        final result =
-            await _recognizer.processImage(InputImage.fromFilePath(paths[i]));
-        final t = result.text.trim();
+        final String t;
+        if (_lang == 'mlkit') {
+          final result =
+              await _recognizer.processImage(InputImage.fromFilePath(paths[i]));
+          t = result.text.trim();
+        } else {
+          t = await TesseractOcr.recognize(paths[i], _lang);
+        }
         if (paths.length > 1) {
           parts.add('— لاپەڕە ${i + 1} —\n$t');
         } else {
@@ -111,6 +133,21 @@ class _OcrScreenState extends State<OcrScreen> {
                     label: 'گەلەری',
                     onPressed: _busy ? null : () => _pick(ImageSource.gallery),
                   ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          FadeSlide(
+            delay: 120,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SectionTitle('زمانی نووسین'),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [for (final l in _langs) _langChip(l)],
                 ),
               ],
             ),
@@ -250,6 +287,30 @@ class _OcrScreenState extends State<OcrScreen> {
     );
   }
 
+  Widget _langChip(_OcrLang l) {
+    final selected = _lang == l.id;
+    return GestureDetector(
+      onTap: _busy
+          ? null
+          : () {
+              if (_lang == l.id) return;
+              setState(() => _lang = l.id);
+              if (_lastPaths.isNotEmpty) _process(_lastPaths);
+            },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(
+          gradient: selected ? AppColors.warmGradient : null,
+          color: selected ? null : Colors.white.withOpacity(0.07),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.white.withOpacity(0.08)),
+        ),
+        child: Text(l.label, style: const TextStyle(fontWeight: FontWeight.w700)),
+      ),
+    );
+  }
+
   Widget _stat(String label, int value) {
     return Expanded(
       child: GlassCard(
@@ -275,7 +336,7 @@ class _OcrScreenState extends State<OcrScreen> {
           SizedBox(width: 12),
           Expanded(
             child: Text(
-              'پشتگیری نووسینی لاتینی دەکات (ئینگلیزی، فەرەنسی، ئەڵمانی، تورکی...). بۆ ئەنجامی باشتر وێنەکە ڕوون و ڕاست بگرە.',
+              'کوردی سۆرانی، عەرەبی و ئینگلیزی دەناسێتەوە، بێ ئینتەرنێت. بۆ ئەنجامی باشتر وێنەکە ڕوون و ڕاست بگرە و ڕووناکی باش بێت.',
               style: TextStyle(color: AppColors.muted, height: 1.5, fontSize: 13),
             ),
           ),
