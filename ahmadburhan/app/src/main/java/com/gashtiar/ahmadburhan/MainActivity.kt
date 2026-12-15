@@ -364,12 +364,23 @@ private fun OwnerKeyDialog(onDismiss: () -> Unit, onOk: () -> Unit) {
             Column {
                 Text("ناوەڕۆکی فایلی «کۆدی خاوەن» لێرە دابنێ. پاشان ئەم مۆبایلە دەتوانێت پۆست بۆ هەمووان بنێرێت.", fontSize = 13.sp, color = C.Muted)
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(key, { key = it.filterNot { c -> c.isWhitespace() } }, singleLine = true, label = { Text("کۆدی خاوەن") })
+                OutlinedTextField(key, { key = cleanKey(it) }, singleLine = true, label = { Text("کۆدی خاوەن") })
+                Spacer(Modifier.height(8.dp))
+                // one tap: take the code straight from the clipboard (avoids keyboard/copy problems)
+                Button(onClick = {
+                    val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
+                    key = cleanKey(cm?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString() ?: "")
+                    if (key.isEmpty()) Toast.makeText(ctx, "سەرەتا کۆدەکە کۆپی بکە", Toast.LENGTH_SHORT).show()
+                }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = C.CardHi, contentColor = C.Gold)) {
+                    Icon(Icons.Rounded.ContentPaste, null); Spacer(Modifier.width(6.dp)); Text("دانانی کۆدی کۆپیکراو")
+                }
             }
         },
         confirmButton = { TextButton(onClick = {
-            if (Posts.isValidOwnerKey(key)) { Store.put("adminKey", key.trim()); onOk() }
-            else Toast.makeText(ctx, "کۆدەکە هەڵەیە", Toast.LENGTH_LONG).show()
+            val k = cleanKey(key)
+            if (Posts.isValidOwnerKey(k)) { Store.put("adminKey", k); onOk() }
+            else Toast.makeText(ctx, if (k.length < 100) "ئەمە کۆدی خاوەن نییە — کۆدە درێژەکە (دەست پێ دەکات بە MIGHAgEA) دابنێ" else "کۆدەکە هەڵەیە", Toast.LENGTH_LONG).show()
         }) { Text("پاشەکەوت", color = C.Gold, fontWeight = FontWeight.Bold) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("پاشگەزبوونەوە", color = C.Muted) } }
     )
@@ -535,4 +546,11 @@ private fun AboutPage() {
             Icon(Icons.Rounded.Share, null, tint = C.Gold); Spacer(Modifier.width(8.dp)); Text("ناردنی ئەپەکە بۆ هاوڕێکانت", color = C.Gold)
         }
     }
+}
+
+/** Keeps only the owner code itself, whatever else was copied with it (spaces, quotes, ``` …). */
+fun cleanKey(raw: String): String {
+    val t = raw.filter { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it == '+' || it == '/' || it == '=' }
+    val i = t.indexOf("MIG")
+    return if (i >= 0) t.substring(i) else t
 }
