@@ -22,25 +22,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Read Telegram channel
-        run: python3 tools/tgfeed.py ahmadburhan648 /tmp/tg.json
-      - name: Read YouTube channel
-        run: python3 tools/ytfeed.py ahmadburhan1380 /tmp/yt.json || echo '{}' > /tmp/yt.json
       - name: Get the current data branch
         run: |
           git clone -q --depth 1 -b tgfeed "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" pub \
             || (mkdir pub && cd pub && git init -q -b tgfeed)
-      - name: Owner's profile photo and books
+      - name: Owner's settings, profile photo and books
         run: |
           pip install -q cryptography
           cd pub
-          python3 ../tools/photo.py ahmadburhan-63caf5e3f4fcc64823049cfa "$(cat ../tools/ab_pubkey.txt)" || true
-          python3 ../tools/books.py ahmadburhan-63caf5e3f4fcc64823049cfa "$(cat ../tools/ab_pubkey.txt)" || true
+          KEY="$(cat ../tools/ab_pubkey.txt)"
+          python3 ../tools/config.py ahmadburhan-63caf5e3f4fcc64823049cfa "$KEY" || true
+          python3 ../tools/photo.py  ahmadburhan-63caf5e3f4fcc64823049cfa "$KEY" || true
+          python3 ../tools/books.py  ahmadburhan-63caf5e3f4fcc64823049cfa "$KEY" || true
+      - name: Read the channels (names can be changed by the owner)
+        run: |
+          TG=$(python3 -c "import json;print(json.load(open('pub/config.json')).get('tg') or 'ahmadburhan648')" 2>/dev/null || echo ahmadburhan648)
+          YT=$(python3 -c "import json;print(json.load(open('pub/config.json')).get('yt') or 'ahmadburhan1380')" 2>/dev/null || echo ahmadburhan1380)
+          python3 tools/tgfeed.py "$TG" pub/tg.json || true
+          python3 tools/ytfeed.py "$YT" pub/yt.json || true
       - name: Publish to the tgfeed branch
         run: |
           cd pub
-          cp /tmp/tg.json tg.json
-          cp /tmp/yt.json yt.json
           git add -A
           git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "feed $(date -u +%FT%TZ)" || exit 0
           git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:tgfeed
