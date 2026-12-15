@@ -10,6 +10,13 @@ on:
       - '.github/workflows/translator.yml'
       - 'subtrans/**'
       - '.github/workflows/subtrans.yml'
+      - 'posttest/**'
+      - '.github/workflows/posttest.yml'
+      - 'ahmadburhan/**'
+      - '.github/workflows/ahmadburhan.yml'
+      - 'tools/**'
+      - '.github/workflows/tgfeed.yml'
+      - 'voicetrans/**'
   workflow_dispatch:
 
 permissions:

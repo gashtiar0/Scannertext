@@ -1,0 +1,30 @@
+name: Telegram feed for Ahmad Burhan site
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/tgfeed.py'
+      - '.github/workflows/tgfeed.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  feed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read channel
+        run: python3 tools/tgfeed.py ahmadburhan648 /tmp/tg.json
+      - name: Publish to the tgfeed branch
+        run: |
+          mkdir pub && cd pub
+          git init -q -b tgfeed
+          cp /tmp/tg.json tg.json
+          git add tg.json
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "feed $(date -u +%FT%TZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" tgfeed
