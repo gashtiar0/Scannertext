@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">#0B1F1A</item>
+        <item name="android:statusBarColor">#0B1F1A</item>
+        <item name="android:navigationBarColor">#0B1F1A</item>
+        <item name="colorPrimary">#E3B95B</item>
+    </style>
+    <style name="PostTheme" parent="AppTheme">
+        <item name="android:windowBackground">#E6061410</item>
+        <item name="android:windowIsTranslucent">true</item>
+    </style>
+</resources>
