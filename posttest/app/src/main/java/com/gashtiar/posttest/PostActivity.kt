@@ -23,12 +23,16 @@ class PostActivity : AppCompatActivity() {
         render()
     }
 
+    override fun onDestroy() { Sounds.stop(); super.onDestroy() }
+
     override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); setIntent(intent); render() }
 
     private fun render() {
         val id = intent.getStringExtra("id")
         val p = Posts.all(this).firstOrNull { it.id == id } ?: Posts.all(this).firstOrNull()
         if (p == null) { finish(); return }
+        // sound only when the post has just arrived, not when it is opened again from the list
+        if (intent.getBooleanExtra("fresh", false)) { intent.removeExtra("fresh"); Sounds.play(this, p.sound, p.soundUrl) }
         val gold = Color.parseColor("#E3B95B")
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL

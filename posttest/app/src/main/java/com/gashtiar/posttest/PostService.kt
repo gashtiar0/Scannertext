@@ -64,7 +64,11 @@ class PostService : Service() {
                         wait = 2000L
                         val o = try { JSONObject(line) } catch (_: Exception) { continue }
                         if (o.optString("event") != "message") continue
-                        val p = Post(o.optString("id"), o.optLong("time") * 1000, o.optString("title"), o.optString("message"), o.optString("click"))
+                        val tags = o.optJSONArray("tags")
+                        val snd = (0 until (tags?.length() ?: 0)).map { tags!!.optString(it) }.firstOrNull { it.startsWith("snd-") }?.removePrefix("snd-") ?: "alarm"
+                        val att = o.optJSONObject("attachment")?.optString("url") ?: ""
+                        val p = Post(o.optString("id"), o.optLong("time") * 1000, o.optString("title"), o.optString("message").trim(),
+                            o.optString("click"), if (snd == "none") "" else snd, att)
                         Posts.setLastId(this, p.id)
                         if (Posts.add(this, p)) show(this, p)
                     }
@@ -112,7 +116,7 @@ class PostService : Service() {
             } catch (_: Exception) {}
             val open = Intent(ctx, PostActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                .putExtra("id", p.id)
+                .putExtra("id", p.id).putExtra("fresh", true)
             // "display over other apps" lets the app open its page from the background
             try { ctx.startActivity(open) } catch (_: Exception) {}
         }

@@ -29,8 +29,17 @@ class MainActivity : AppCompatActivity() {
         window.decorView.layoutDirection = View.LAYOUT_DIRECTION_RTL
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(22), dp(18), dp(18)) }
 
-        root.addView(TextView(this).apply {
-            text = "📨 پۆستی خێرا"; textSize = 26f; setTextColor(gold); typeface = Typeface.DEFAULT_BOLD
+        root.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(TextView(context).apply {
+                text = "📨 پۆستی خێرا"; textSize = 26f; setTextColor(gold); typeface = Typeface.DEFAULT_BOLD
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            // 👤 owner's profile — locked with the password
+            addView(Button(context).apply {
+                text = "👤 پرۆفایل"; isAllCaps = false; textSize = 15f; typeface = Typeface.DEFAULT_BOLD
+                setBackgroundResource(R.drawable.card); setTextColor(gold); setPadding(dp(14), 0, dp(14), 0)
+                setOnClickListener { askPin() }
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(46)))
         })
         status = TextView(this).apply { textSize = 13f; setTextColor(Color.parseColor("#B8C9C2")); setPadding(0, dp(4), 0, dp(12)) }
         root.addView(status)
@@ -38,55 +47,6 @@ class MainActivity : AppCompatActivity() {
         permBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(permBox)
 
-        val title = EditText(this).apply {
-            hint = "سەردێڕ (ئارەزوومەندانە)"; setSingleLine(); setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
-            setBackgroundResource(R.drawable.field); setPadding(dp(14), dp(12), dp(14), dp(12))
-        }
-        val body = EditText(this).apply {
-            hint = "پۆستەکەت لێرە بنووسە…"; minLines = 4; gravity = Gravity.TOP or Gravity.START
-            setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
-            setBackgroundResource(R.drawable.field); setPadding(dp(14), dp(12), dp(14), dp(12))
-        }
-        root.addView(title, lp(top = 6)); root.addView(body, lp(top = 8))
-        val link = EditText(this).apply {
-            hint = "🔗 لینک (ئارەزوومەندانە) — یوتیوب، ماڵپەڕ…"; setSingleLine(); setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
-            setBackgroundResource(R.drawable.field); setPadding(dp(14), dp(12), dp(14), dp(12))
-        }
-        root.addView(link, lp(top = 8))
-        val send = Button(this).apply {
-            text = "ناردن بۆ هەمووان  ➤"; textSize = 17f; typeface = Typeface.DEFAULT_BOLD
-            setBackgroundColor(gold); setTextColor(Color.parseColor("#0B1F1A"))
-        }
-        root.addView(send, lp(top = 10, h = dp(54)))
-        fun doSend(t: String) {
-            send.isEnabled = false; send.text = "دەنێردرێت…"
-            Thread {
-                val err = try { Posts.send(title.text.toString().trim(), t, fixLink(link.text.toString())); null } catch (e: Exception) { e.message ?: "هەڵە" }
-                runOnUiThread {
-                    send.isEnabled = true; send.text = "ناردن بۆ هەمووان  ➤"
-                    if (err == null) { body.setText(""); title.setText(""); link.setText(""); toast("✓ نێردرا") }
-                    else toast("نەنێردرا: $err — ئینتەرنێت بپشکنە")
-                }
-            }.start()
-        }
-        send.setOnClickListener {
-            val t = body.text.toString().trim()
-            if (t.isEmpty() && link.text.isBlank()) { toast("سەرەتا شتێک بنووسە"); return@setOnClickListener }
-            val pinBox = EditText(this).apply {
-                inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
-                hint = "وشەی نهێنی"; setPadding(dp(16), dp(12), dp(16), dp(12))
-            }
-            android.app.AlertDialog.Builder(this)
-                .setTitle("🔒 وشەی نهێنی بنووسە")
-                .setView(pinBox)
-                .setNegativeButton("پاشگەزبوونەوە", null)
-                .setPositiveButton("ناردن") { _, _ ->
-                    if (!Posts.checkPin(pinBox.text.toString())) { toast("❌ وشەی نهێنی هەڵەیە — پۆستەکە نەنێردرا"); return@setPositiveButton }
-                    doSend(t)
-                }
-                .show()
-        }
 
         root.addView(TextView(this).apply {
             text = "پۆستە گەیشتووەکان"; textSize = 16f; setTextColor(gold); typeface = Typeface.DEFAULT_BOLD
@@ -99,6 +59,22 @@ class MainActivity : AppCompatActivity() {
 
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         if (Posts.enabled(this)) PostService.start(this)
+    }
+
+    private fun askPin() {
+        val pinBox = EditText(this).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            hint = "کۆدی نهێنی"; setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("🔒 تەنها خاوەنی ئەپەکە دەتوانێت بچێتە ژوورەوە")
+            .setView(pinBox)
+            .setNegativeButton("پاشگەزبوونەوە", null)
+            .setPositiveButton("چوونەژوورەوە") { _, _ ->
+                if (Posts.checkPin(pinBox.text.toString())) startActivity(Intent(this, ProfileActivity::class.java).putExtra("ok", true))
+                else toast("❌ کۆدەکە هەڵەیە")
+            }
+            .show()
     }
 
     private var asked = false
