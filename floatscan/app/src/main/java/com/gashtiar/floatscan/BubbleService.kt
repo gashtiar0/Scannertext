@@ -37,6 +37,7 @@ class BubbleService : Service() {
         const val ACTION_STOP = "com.gashtiar.floatscan.STOP"
         const val ACTION_SHOW = "com.gashtiar.floatscan.SHOW"
         const val ACTION_HIDE = "com.gashtiar.floatscan.HIDE"
+        const val ACTION_GRANT = "com.gashtiar.floatscan.GRANT"
         private const val CHANNEL = "bubble"
         private const val NOTIF_ID = 7
 
@@ -93,12 +94,15 @@ class BubbleService : Service() {
                 scheduleDim()
             }
             ACTION_HIDE -> bubble?.visibility = View.GONE
+            ACTION_GRANT -> onGranted(intent)
         }
         return START_STICKY
     }
 
     override fun onDestroy() {
         running = false
+        stopProjection()
+        hideMenu(); hideResult()
         handler.removeCallbacksAndMessages(null)
         snapAnim?.cancel()
         bubble?.let { runCatching { wm.removeView(it) } }
@@ -110,7 +114,7 @@ class BubbleService : Service() {
 
     // ---------------------------------------------------------------- notification
 
-    private fun startAsForeground() {
+    private fun startAsForeground(withProjection: Boolean = false) {
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
             nm.createNotificationChannel(
@@ -132,7 +136,10 @@ class BubbleService : Service() {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
         if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or
+                (if (withProjection) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0))
+        } else if (Build.VERSION.SDK_INT >= 29 && withProjection) {
+            startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
         } else {
             startForeground(NOTIF_ID, n)
         }
@@ -194,6 +201,7 @@ class BubbleService : Service() {
                         val dy = e.rawY - downY
                         if (!moved && hypot(dx, dy) > slop) {
                             moved = true
+                            hideMenu()
                             showCloseTarget()
                         }
                         if (moved) {
@@ -206,7 +214,7 @@ class BubbleService : Service() {
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                         view.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
                         if (!moved) {
-                            if (e.actionMasked == MotionEvent.ACTION_UP) openScanner()
+                            if (e.actionMasked == MotionEvent.ACTION_UP) toggleMenu()
                         } else {
                             val close = isOverClose()
                             hideCloseTarget()
@@ -315,5 +323,216 @@ class BubbleService : Service() {
         val cx = screenW / 2f
         val cy = screenH - dp(56) - dp(32).toFloat()
         return hypot(bx - cx, by - cy) < dp(80)
+    }
+
+    // ---------------------------------------------------------------- two choices: camera / screen
+
+    private var menu: android.widget.LinearLayout? = null
+    private val autoHideMenu = Runnable { hideMenu() }
+
+    private fun toggleMenu() { if (menu != null) hideMenu() else showMenu() }
+
+    private fun pill(text: String, onClick: () -> Unit) = android.widget.TextView(this).apply {
+        this.text = text
+        textSize = 15f
+        setTextColor(android.graphics.Color.WHITE)
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = dp(24).toFloat(); setColor(0xF0141B2D.toInt()); setStroke(dp(1), 0xFF5EE0C4.toInt())
+        }
+        setPadding(dp(18), dp(12), dp(18), dp(12))
+        elevation = dp(6).toFloat()
+        setOnClickListener { onClick() }
+    }
+
+    private fun showMenu() {
+        hideMenu()
+        val box = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            addView(pill("📷  سکان بە کامێرا") { hideMenu(); openScanner() })
+            addView(android.view.View(context), android.widget.LinearLayout.LayoutParams(1, dp(8)))
+            addView(pill("🖥  سکانی شاشە") { hideMenu(); scanScreen() })
+        }
+        val onLeft = params.x + bubbleSize / 2 < screenW / 2
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, overlayType(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            y = (params.y - dp(16)).coerceAtLeast(dp(24))
+            x = if (onLeft) params.x + bubbleSize + dp(6) else 0
+        }
+        box.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) hideMenu(); false }
+        runCatching { wm.addView(box, lp) }
+        if (!onLeft) {
+            // place it just left of the bubble once its width is known
+            box.post {
+                lp.x = (params.x - box.width - dp(6)).coerceAtLeast(0)
+                runCatching { wm.updateViewLayout(box, lp) }
+            }
+        }
+        menu = box
+        box.alpha = 0f; box.animate().alpha(1f).setDuration(120).start()
+        handler.removeCallbacks(autoHideMenu); handler.postDelayed(autoHideMenu, 5000)
+    }
+
+    private fun hideMenu() {
+        handler.removeCallbacks(autoHideMenu)
+        menu?.let { runCatching { wm.removeView(it) } }
+        menu = null
+    }
+
+    // ---------------------------------------------------------------- screen scan (only when the button is pressed)
+
+    private var projection: android.media.projection.MediaProjection? = null
+    private var display: android.hardware.display.VirtualDisplay? = null
+    private var reader: android.media.ImageReader? = null
+    @Volatile private var latest: android.media.Image? = null
+    private var scanAfterGrant = false
+    private var busy = false
+    private var tone: android.media.ToneGenerator? = null
+
+    private fun scanScreen() {
+        if (busy) return
+        if (projection == null) {
+            scanAfterGrant = true
+            val i = Intent(this, ScreenGrantActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try { startActivity(i) } catch (_: Exception) {
+                runCatching { PendingIntent.getActivity(this, 3, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE).send() }
+            }
+            return
+        }
+        capture()
+    }
+
+    private fun onGranted(intent: Intent) {
+        val code = intent.getIntExtra("code", 0)
+        @Suppress("DEPRECATION")
+        val data: Intent = (if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra("data", Intent::class.java) else intent.getParcelableExtra("data")) ?: return
+        try {
+            startAsForeground(withProjection = true)
+            val mpm = getSystemService(MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
+            val mp = mpm.getMediaProjection(code, data) ?: return
+            mp.registerCallback(object : android.media.projection.MediaProjection.Callback() {
+                override fun onStop() { handler.post { stopProjection() } }
+            }, handler)
+            val m = android.util.DisplayMetrics()
+            @Suppress("DEPRECATION") wm.defaultDisplay.getRealMetrics(m)
+            val r = android.media.ImageReader.newInstance(m.widthPixels, m.heightPixels, PixelFormat.RGBA_8888, 3)
+            r.setOnImageAvailableListener({ rd ->
+                // keep only the newest frame (no copying until the user presses scan)
+                val img = runCatching { rd.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
+                synchronized(this) { latest?.close(); latest = img }
+            }, handler)
+            display = mp.createVirtualDisplay("FloatScanScreen", m.widthPixels, m.heightPixels, m.densityDpi,
+                android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, r.surface, null, handler)
+            projection = mp; reader = r
+            if (scanAfterGrant) { scanAfterGrant = false; handler.postDelayed({ capture() }, 600) }
+        } catch (e: Exception) {
+            stopProjection()
+            android.widget.Toast.makeText(this, "سکانی شاشە نەکرا: ${e.message}", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun stopProjection() {
+        runCatching { display?.release() }; display = null
+        synchronized(this) { runCatching { latest?.close() }; latest = null }
+        runCatching { reader?.close() }; reader = null
+        runCatching { projection?.stop() }; projection = null
+    }
+
+    private fun capture() {
+        if (busy) return
+        busy = true
+        hideResult(); hideMenu()
+        bubble?.visibility = View.INVISIBLE            // keep the bubble out of the picture
+        handler.postDelayed({
+            val bmp = synchronized(this) { latest?.let { toBitmap(it) } }
+            bubble?.visibility = View.VISIBLE
+            bubble?.alpha = 1f
+            if (bmp == null) {
+                busy = false
+                android.widget.Toast.makeText(this, "شاشە نەگیرا — دووبارە هەوڵ بدەوە", android.widget.Toast.LENGTH_SHORT).show()
+                return@postDelayed
+            }
+            bubble?.animate()?.rotationBy(360f)?.setDuration(900)?.start()
+            Thread {
+                val res = runCatching { Ocr.scan(this, bmp, Prefs.lang(this)) }.getOrNull()
+                handler.post {
+                    busy = false
+                    bubble?.animate()?.cancel(); bubble?.rotation = 0f
+                    val text = res?.text?.trim().orEmpty()
+                    if (text.isEmpty()) {
+                        android.widget.Toast.makeText(this, "هیچ نووسینێک نەدۆزرایەوە", android.widget.Toast.LENGTH_SHORT).show()
+                    } else {
+                        val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("FloatScan", text))
+                        if (Prefs.sound(this)) runCatching {
+                            if (tone == null) tone = android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 80)
+                            tone?.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 120)
+                        }
+                        showResult(text, res?.isBarcode == true)
+                    }
+                    scheduleDim()
+                }
+            }.start()
+        }, 350)
+    }
+
+    private fun toBitmap(img: android.media.Image): android.graphics.Bitmap? = try {
+        val plane = img.planes[0]
+        val rowPad = plane.rowStride - plane.pixelStride * img.width
+        val full = android.graphics.Bitmap.createBitmap(img.width + rowPad / plane.pixelStride, img.height, android.graphics.Bitmap.Config.ARGB_8888)
+        full.copyPixelsFromBuffer(plane.buffer.rewind())
+        // drop the padding and the status bar
+        val top = dp(26)
+        android.graphics.Bitmap.createBitmap(full, 0, top, img.width, img.height - top)
+    } catch (_: Exception) { null }
+
+    // ---------------------------------------------------------------- result panel
+
+    private var result: View? = null
+
+    private fun showResult(text: String, isBarcode: Boolean) {
+        hideResult()
+        val panel = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(22).toFloat(); setColor(0xF5101626.toInt()); setStroke(dp(1), 0xFF5EE0C4.toInt())
+            }
+            setPadding(dp(16), dp(14), dp(16), dp(12))
+            elevation = dp(10).toFloat()
+            addView(android.widget.TextView(context).apply {
+                this.text = if (isBarcode) "✓ بارکۆد خوێندرایەوە و کۆپی کرا" else "✓ نووسینی شاشە کۆپی کرا"
+                setTextColor(0xFF5EE0C4.toInt()); textSize = 15f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+            })
+            addView(android.widget.ScrollView(context).apply {
+                addView(android.widget.TextView(context).apply {
+                    this.text = text; setTextColor(android.graphics.Color.WHITE); textSize = 15f
+                    setLineSpacing(0f, 1.25f); setPadding(0, dp(8), 0, dp(8))
+                })
+            }, android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(android.widget.LinearLayout(context).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                addView(pill("🖥 سکانی دووبارە") { capture() }, android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) })
+                addView(pill("✕ داخستن") { hideResult() }, android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            })
+        }
+        val lp = WindowManager.LayoutParams(
+            screenW - dp(24), (screenH * 0.42f).toInt(), overlayType(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; y = dp(24) }
+        runCatching { wm.addView(panel, lp) }
+        result = panel
+        panel.translationY = dp(40).toFloat(); panel.alpha = 0f
+        panel.animate().translationY(0f).alpha(1f).setDuration(180).start()
+    }
+
+    private fun hideResult() {
+        result?.let { runCatching { wm.removeView(it) } }
+        result = null
     }
 }
