@@ -34,6 +34,7 @@ jobs:
           python3 ../tools/config.py ahmadburhan-63caf5e3f4fcc64823049cfa "$KEY" || true
           python3 ../tools/photo.py  ahmadburhan-63caf5e3f4fcc64823049cfa "$KEY" || true
           python3 ../tools/books.py  ahmadburhan-63caf5e3f4fcc64823049cfa "$KEY" || true
+          python3 ../tools/fonts.py  ahmadburhan-63caf5e3f4fcc64823049cfa "$KEY" || true
       - name: Read the channels (names can be changed by the owner)
         run: |
           TG=$(python3 -c "import json;print(json.load(open('pub/config.json')).get('tg') or 'ahmadburhan648')" 2>/dev/null || echo ahmadburhan648)
