@@ -45,6 +45,9 @@ class BubbleService : Service() {
         var running = false
             private set
 
+        /** Set by our pages when they really open (some phones silently block opening them from a bubble). */
+        @Volatile var openedAt = 0L
+
         fun start(c: Context) {
             ContextCompat.startForegroundService(c, Intent(c, BubbleService::class.java))
         }
@@ -260,7 +263,20 @@ class BubbleService : Service() {
         Prefs.setBubble(this, targetX, params.y)
     }
 
+    /** If the page did not open, Android (Xiaomi, Oppo, Vivo, realme…) blocked it: tell the user how to allow it. */
+    private fun watchOpen() {
+        val asked = System.currentTimeMillis()
+        handler.postDelayed({
+            if (openedAt < asked) {
+                android.widget.Toast.makeText(this,
+                    "مۆبایلەکەت ڕێگەی نەدا. ئەپی «سکانی خێرا» بکەرەوە و دوگمەی «ڕێگەدان بە کردنەوە لە پاشبنەما» دابگرە.",
+                    android.widget.Toast.LENGTH_LONG).show()
+            }
+        }, 1800)
+    }
+
     private fun openScanner() {
+        watchOpen()
         val i = Intent(this, CaptureActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
         try {
@@ -365,7 +381,10 @@ class BubbleService : Service() {
             x = if (onLeft) params.x + bubbleSize + dp(6) else 0
         }
         box.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) hideMenu(); false }
-        runCatching { wm.addView(box, lp) }
+        try { wm.addView(box, lp) } catch (e: Exception) {
+            android.widget.Toast.makeText(this, "مینیو نەکرایەوە: ${e.message}", android.widget.Toast.LENGTH_LONG).show()
+            openScanner(); return
+        }
         if (!onLeft) {
             // place it just left of the bubble once its width is known
             box.post {
@@ -398,6 +417,7 @@ class BubbleService : Service() {
         if (busy) return
         if (projection == null) {
             scanAfterGrant = true
+            watchOpen()
             val i = Intent(this, ScreenGrantActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             try { startActivity(i) } catch (_: Exception) {
                 runCatching { PendingIntent.getActivity(this, 3, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE).send() }

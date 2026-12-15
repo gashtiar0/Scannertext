@@ -35,6 +35,47 @@ class MainActivity : AppCompatActivity() {
             status.postDelayed({ refresh() }, 150)
             Toast.makeText(this, "ناچالاک کرا", Toast.LENGTH_SHORT).show()
         }
+        addHelpButton()
+        showLastCrash()
+    }
+
+    /** Xiaomi / Oppo / Vivo / realme block opening pages from a floating bubble until this is allowed. */
+    private fun addHelpButton() {
+        val enable = findViewById<MaterialButton>(R.id.btnEnable)
+        val parent = enable.parent as? android.view.ViewGroup ?: return
+        val b = MaterialButton(this).apply {
+            text = "🔓 ڕێگەدان بە کردنەوە لە پاشبنەما"
+            isAllCaps = false
+            setOnClickListener { openPermissionScreen() }
+        }
+        parent.addView(b, parent.indexOfChild(findViewById(R.id.btnDisable)) + 1)
+        parent.addView(TextView(this).apply {
+            text = "ئەگەر کرتە لە بڵقەکە دەکەیت و هیچ ناکرێتەوە، ئەم دوگمەیە دابگرە و لە «ڕێگەپێدانەکانی تر» ئەمانە چالاک بکە: «پیشاندانی پەنجەرە لە کاتی کارکردن لە پاشبنەما» و «پیشاندان لەسەر ئەپەکانی تر»."
+            textSize = 13f; setPadding(8, 12, 8, 12)
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.muted))
+        }, parent.indexOfChild(b) + 1)
+    }
+
+    private fun openPermissionScreen() {
+        val tries = listOf(
+            Intent("miui.intent.action.APP_PERM_EDITOR").putExtra("extra_pkgname", packageName),
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+        )
+        for (i in tries) { try { startActivity(i); return } catch (_: Exception) {} }
+    }
+
+    private fun showLastCrash() {
+        val f = java.io.File(filesDir, "crash.txt")
+        if (!f.exists()) return
+        val t = f.readText(); f.delete()
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("هەڵەیەک ڕوویدا")
+            .setMessage("ئەم نووسینە کۆپی بکە و بۆمی بنێرە:\n\n" + t.take(1500))
+            .setPositiveButton("کۆپی") { _, _ ->
+                (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("crash", t))
+            }
+            .setNegativeButton("داخستن", null).show()
     }
 
     override fun onResume() {

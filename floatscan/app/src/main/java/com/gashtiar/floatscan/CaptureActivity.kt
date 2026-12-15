@@ -96,6 +96,7 @@ class CaptureActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        BubbleService.openedAt = System.currentTimeMillis()
         setContentView(R.layout.activity_capture)
         engine = OcrEngine(applicationContext)
 

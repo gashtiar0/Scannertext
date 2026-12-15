@@ -10,6 +10,7 @@ import android.widget.Toast
 class ScreenGrantActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        BubbleService.openedAt = System.currentTimeMillis()
         val mpm = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         try { startActivityForResult(mpm.createScreenCaptureIntent(), 1) } catch (_: Exception) { finish() }
     }
