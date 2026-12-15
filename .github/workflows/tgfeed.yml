@@ -7,7 +7,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'tools/tgfeed.py'
+      - 'tools/**'
       - '.github/workflows/tgfeed.yml'
 
 permissions:
@@ -18,13 +18,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Read channel
+      - name: Read Telegram channel
         run: python3 tools/tgfeed.py ahmadburhan648 /tmp/tg.json
+      - name: Read YouTube channel
+        run: python3 tools/ytfeed.py ahmadburhan1380 /tmp/yt.json || echo '{}' > /tmp/yt.json
       - name: Publish to the tgfeed branch
         run: |
           mkdir pub && cd pub
           git init -q -b tgfeed
           cp /tmp/tg.json tg.json
-          git add tg.json
+          cp /tmp/yt.json yt.json
+          git add tg.json yt.json
           git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "feed $(date -u +%FT%TZ)"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" tgfeed
