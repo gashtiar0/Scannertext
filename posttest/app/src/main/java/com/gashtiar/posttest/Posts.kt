@@ -17,6 +17,14 @@ object Posts {
     const val SERVER = "https://ntfy.sh"
     val TOPIC = BuildConfig.TOPIC
 
+    // only the SHA-256 of the sender's password is stored
+    private const val PIN_HASH = "ff3eb20a3f80b3d23c59c1e336d1f7272348840f8da3875b87039fd5ad52179f"
+    fun checkPin(pin: String): Boolean {
+        val latin = pin.trim().map { c -> when (c) { in '٠'..'٩' -> '0' + (c - '٠'); in '۰'..'۹' -> '0' + (c - '۰'); else -> c } }.joinToString("")
+        val d = java.security.MessageDigest.getInstance("SHA-256").digest("post-pin:$latin".toByteArray())
+        return d.joinToString("") { "%02x".format(it) } == PIN_HASH
+    }
+
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("posts", Context.MODE_PRIVATE)
 
     fun enabled(ctx: Context) = prefs(ctx).getBoolean("enabled", true)

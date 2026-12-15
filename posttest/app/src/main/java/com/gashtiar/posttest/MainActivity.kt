@@ -53,9 +53,7 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(gold); setTextColor(Color.parseColor("#0B1F1A"))
         }
         root.addView(send, lp(top = 10, h = dp(54)))
-        send.setOnClickListener {
-            val t = body.text.toString().trim()
-            if (t.isEmpty()) { toast("سەرەتا شتێک بنووسە"); return@setOnClickListener }
+        fun doSend(t: String) {
             send.isEnabled = false; send.text = "دەنێردرێت…"
             Thread {
                 val err = try { Posts.send(title.text.toString().trim(), t); null } catch (e: Exception) { e.message ?: "هەڵە" }
@@ -65,6 +63,23 @@ class MainActivity : AppCompatActivity() {
                     else toast("نەنێردرا: $err — ئینتەرنێت بپشکنە")
                 }
             }.start()
+        }
+        send.setOnClickListener {
+            val t = body.text.toString().trim()
+            if (t.isEmpty()) { toast("سەرەتا شتێک بنووسە"); return@setOnClickListener }
+            val pinBox = EditText(this).apply {
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                hint = "وشەی نهێنی"; setPadding(dp(16), dp(12), dp(16), dp(12))
+            }
+            android.app.AlertDialog.Builder(this)
+                .setTitle("🔒 وشەی نهێنی بنووسە")
+                .setView(pinBox)
+                .setNegativeButton("پاشگەزبوونەوە", null)
+                .setPositiveButton("ناردن") { _, _ ->
+                    if (!Posts.checkPin(pinBox.text.toString())) { toast("❌ وشەی نهێنی هەڵەیە — پۆستەکە نەنێردرا"); return@setPositiveButton }
+                    doSend(t)
+                }
+                .show()
         }
 
         root.addView(TextView(this).apply {
