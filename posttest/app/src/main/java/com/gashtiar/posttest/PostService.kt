@@ -64,7 +64,7 @@ class PostService : Service() {
                         wait = 2000L
                         val o = try { JSONObject(line) } catch (_: Exception) { continue }
                         if (o.optString("event") != "message") continue
-                        val p = Post(o.optString("id"), o.optLong("time") * 1000, o.optString("title"), o.optString("message"))
+                        val p = Post(o.optString("id"), o.optLong("time") * 1000, o.optString("title"), o.optString("message"), o.optString("click"))
                         Posts.setLastId(this, p.id)
                         if (Posts.add(this, p)) show(this, p)
                     }

@@ -42,6 +42,12 @@ class PostActivity : AppCompatActivity() {
             addView(ScrollView(context).apply {
                 addView(TextView(context).apply { text = p.text; textSize = 19f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setLineSpacing(0f, 1.35f) })
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+            if (p.link.isNotBlank()) addView(Button(context).apply {
+                text = if (isVideo(p.link)) "▶  سەیرکردنی ڤیدیۆکە" else "🔗  کردنەوەی لینکەکە"
+                textSize = 18f; typeface = Typeface.DEFAULT_BOLD; isAllCaps = false
+                setBackgroundColor(Color.parseColor("#1E88E5")); setTextColor(Color.WHITE)
+                setOnClickListener { openLink(context, p.link); finish() }
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(56)).apply { topMargin = dp(16) })
             addView(Button(context).apply {
                 text = "✓ تێگەیشتم"; textSize = 18f; typeface = Typeface.DEFAULT_BOLD; setBackgroundColor(gold); setTextColor(Color.parseColor("#0B1F1A"))
                 setOnClickListener { finish() }

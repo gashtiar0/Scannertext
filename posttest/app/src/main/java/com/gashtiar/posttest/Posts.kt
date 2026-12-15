@@ -7,7 +7,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /** A post that was sent to everyone. */
-data class Post(val id: String, val time: Long, val title: String, val text: String)
+data class Post(val id: String, val time: Long, val title: String, val text: String, val link: String = "")
 
 /**
  * Posts travel through ntfy.sh, a free public push service: the sender publishes to a topic and
@@ -35,7 +35,7 @@ object Posts {
     fun all(ctx: Context): List<Post> {
         val a = try { JSONArray(prefs(ctx).getString("list", "[]")) } catch (_: Exception) { JSONArray() }
         return (0 until a.length()).map { a.getJSONObject(it) }
-            .map { Post(it.optString("id"), it.optLong("time"), it.optString("title"), it.optString("text")) }
+            .map { Post(it.optString("id"), it.optLong("time"), it.optString("title"), it.optString("text"), it.optString("link")) }
     }
 
     /** Saves a post; returns false if it was already there. */
@@ -44,22 +44,36 @@ object Posts {
         if (list.any { it.id == p.id }) return false
         val a = JSONArray()
         (listOf(p) + list).take(50).forEach {
-            a.put(JSONObject().put("id", it.id).put("time", it.time).put("title", it.title).put("text", it.text))
+            a.put(JSONObject().put("id", it.id).put("time", it.time).put("title", it.title).put("text", it.text).put("link", it.link))
         }
         prefs(ctx).edit().putString("list", a.toString()).apply()
         return true
     }
 
     /** Sends a post to everyone. Runs on a background thread. Throws on failure. */
-    fun send(title: String, text: String) {
+    fun send(title: String, text: String, link: String = "") {
         val c = URL(SERVER).openConnection() as HttpURLConnection
         c.requestMethod = "POST"; c.doOutput = true
         c.connectTimeout = 10000; c.readTimeout = 15000
         c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-        val body = JSONObject().put("topic", TOPIC).put("message", text).put("title", title).toString()
+        val body = JSONObject().put("topic", TOPIC).put("message", text).put("title", title).apply { if (link.isNotEmpty()) put("click", link) }.toString()
         c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
         val code = c.responseCode
         c.disconnect()
         if (code !in 200..299) throw Exception("HTTP $code")
     }
+}
+
+/** Adds https:// to a bare address like youtube.com/... */
+fun fixLink(l: String): String {
+    val t = l.trim()
+    if (t.isEmpty()) return ""
+    return if (Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:").containsMatchIn(t)) t else "https://$t"
+}
+
+fun isVideo(l: String) = Regex("youtu|tiktok|vimeo|fb\\.watch|facebook\\.com/.*video|instagram\\.com/(reel|tv)|\\.mp4", RegexOption.IGNORE_CASE).containsMatchIn(l)
+
+fun openLink(ctx: android.content.Context, link: String) {
+    try { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(fixLink(link))).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    catch (_: Exception) { android.widget.Toast.makeText(ctx, "ئەم لینکە ناکرێتەوە", android.widget.Toast.LENGTH_LONG).show() }
 }

@@ -48,6 +48,12 @@ class MainActivity : AppCompatActivity() {
             setBackgroundResource(R.drawable.field); setPadding(dp(14), dp(12), dp(14), dp(12))
         }
         root.addView(title, lp(top = 6)); root.addView(body, lp(top = 8))
+        val link = EditText(this).apply {
+            hint = "🔗 لینک (ئارەزوومەندانە) — یوتیوب، ماڵپەڕ…"; setSingleLine(); setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            setBackgroundResource(R.drawable.field); setPadding(dp(14), dp(12), dp(14), dp(12))
+        }
+        root.addView(link, lp(top = 8))
         val send = Button(this).apply {
             text = "ناردن بۆ هەمووان  ➤"; textSize = 17f; typeface = Typeface.DEFAULT_BOLD
             setBackgroundColor(gold); setTextColor(Color.parseColor("#0B1F1A"))
@@ -56,17 +62,17 @@ class MainActivity : AppCompatActivity() {
         fun doSend(t: String) {
             send.isEnabled = false; send.text = "دەنێردرێت…"
             Thread {
-                val err = try { Posts.send(title.text.toString().trim(), t); null } catch (e: Exception) { e.message ?: "هەڵە" }
+                val err = try { Posts.send(title.text.toString().trim(), t, fixLink(link.text.toString())); null } catch (e: Exception) { e.message ?: "هەڵە" }
                 runOnUiThread {
                     send.isEnabled = true; send.text = "ناردن بۆ هەمووان  ➤"
-                    if (err == null) { body.setText(""); title.setText(""); toast("✓ نێردرا") }
+                    if (err == null) { body.setText(""); title.setText(""); link.setText(""); toast("✓ نێردرا") }
                     else toast("نەنێردرا: $err — ئینتەرنێت بپشکنە")
                 }
             }.start()
         }
         send.setOnClickListener {
             val t = body.text.toString().trim()
-            if (t.isEmpty()) { toast("سەرەتا شتێک بنووسە"); return@setOnClickListener }
+            if (t.isEmpty() && link.text.isBlank()) { toast("سەرەتا شتێک بنووسە"); return@setOnClickListener }
             val pinBox = EditText(this).apply {
                 inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
                 hint = "وشەی نهێنی"; setPadding(dp(16), dp(12), dp(16), dp(12))
@@ -128,6 +134,11 @@ class MainActivity : AppCompatActivity() {
                 orientation = LinearLayout.VERTICAL; setBackgroundResource(R.drawable.card); setPadding(dp(14), dp(12), dp(14), dp(12))
                 if (p.title.isNotBlank()) addView(TextView(context).apply { text = p.title; setTextColor(gold); textSize = 16f; typeface = Typeface.DEFAULT_BOLD })
                 addView(TextView(context).apply { text = p.text; setTextColor(Color.WHITE); textSize = 15f })
+                if (p.link.isNotBlank()) addView(TextView(context).apply {
+                    text = if (isVideo(p.link)) "▶ سەیرکردنی ڤیدیۆکە" else "🔗 کردنەوەی لینکەکە"
+                    setTextColor(Color.parseColor("#64B5F6")); textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setPadding(0, dp(6), 0, dp(4))
+                    setOnClickListener { openLink(context, p.link) }
+                })
                 addView(TextView(context).apply { text = fmt.format(Date(p.time)); setTextColor(Color.GRAY); textSize = 11f })
                 setOnClickListener { startActivity(Intent(context, PostActivity::class.java).putExtra("id", p.id)) }
             }, lp(bottom = 8))
