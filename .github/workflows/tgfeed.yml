@@ -13,6 +13,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: tgfeed
+  cancel-in-progress: false
+
 jobs:
   feed:
     runs-on: ubuntu-latest
@@ -22,20 +26,21 @@ jobs:
         run: python3 tools/tgfeed.py ahmadburhan648 /tmp/tg.json
       - name: Read YouTube channel
         run: python3 tools/ytfeed.py ahmadburhan1380 /tmp/yt.json || echo '{}' > /tmp/yt.json
-      - name: Keep the owner's profile photo
+      - name: Get the current data branch
+        run: |
+          git clone -q --depth 1 -b tgfeed "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" pub \
+            || (mkdir pub && cd pub && git init -q -b tgfeed)
+      - name: Owner's profile photo and books
         run: |
           pip install -q cryptography
-          mkdir pub && cd pub
-          curl -sfL "https://raw.githubusercontent.com/${{ github.repository }}/tgfeed/photo.jpg" -o photo.jpg || rm -f photo.jpg
-          curl -sfL "https://raw.githubusercontent.com/${{ github.repository }}/tgfeed/photo.json" -o photo.json || rm -f photo.json
+          cd pub
           python3 ../tools/photo.py ahmadburhan-63caf5e3f4fcc64823049cfa "$(cat ../tools/ab_pubkey.txt)" || true
+          python3 ../tools/books.py ahmadburhan-63caf5e3f4fcc64823049cfa "$(cat ../tools/ab_pubkey.txt)" || true
       - name: Publish to the tgfeed branch
         run: |
           cd pub
-          git init -q -b tgfeed
           cp /tmp/tg.json tg.json
           cp /tmp/yt.json yt.json
-          git add tg.json yt.json
-          [ -f photo.jpg ] && git add photo.jpg photo.json || true
-          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "feed $(date -u +%FT%TZ)"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" tgfeed
+          git add -A
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "feed $(date -u +%FT%TZ)" || exit 0
+          git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:tgfeed
