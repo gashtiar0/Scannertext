@@ -30,7 +30,7 @@ jobs:
         shell: bash
         working-directory: posttest
         run: |
-          gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
+          gradle assembleRelease --no-daemon 2>&1 | tee build.log
           cp app/build/outputs/apk/release/app-release.apk PostTest.apk
           ls -la PostTest.apk
 
@@ -45,7 +45,7 @@ jobs:
               lines = ['build.log missing']
           def esc(s):
               return s.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
-          errs = [l for l in lines if re.search(r'(^e: |error|ERROR|FAILURE|What went wrong|Could not|Unresolved)', l)]
+          errs = [l for l in lines if not l.strip().startswith('at ') and re.search(r'(^e: |error|ERROR|FAILURE|What went wrong|Could not|Unresolved|AAPT|failed)', l)]
           print('::error title=Errors::' + esc('\n'.join(errs[:60])[:6000]))
           print('::error title=Tail::' + esc('\n'.join(lines[-70:])[:6000]))
           PY
