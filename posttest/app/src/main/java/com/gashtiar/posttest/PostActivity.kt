@@ -48,7 +48,7 @@ class PostActivity : AppCompatActivity() {
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(54)).apply { topMargin = dp(16) })
         }
         val frame = FrameLayout(this).apply {
-            setPadding(dp(18), dp(60), dp(18), dp(60))
+            setPadding(dp(14), dp(36), dp(14), dp(24))
             addView(card, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         }
         setContentView(frame)

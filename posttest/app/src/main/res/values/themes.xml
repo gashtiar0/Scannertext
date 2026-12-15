@@ -7,7 +7,7 @@
         <item name="colorPrimary">#E3B95B</item>
     </style>
     <style name="PostTheme" parent="AppTheme">
-        <item name="android:windowBackground">#E6061410</item>
-        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">#061410</item>
+        <item name="android:windowFullscreen">true</item>
     </style>
 </resources>

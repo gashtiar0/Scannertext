@@ -101,29 +101,20 @@ class PostService : Service() {
             })
         }
 
-        /** Puts the post on the screen right away: full-screen page + a heads-up notification. */
+        /** Puts the post on the screen right away as a full-screen page (no notification). */
         fun show(ctx: Context, p: Post) {
+            // wake the screen if it is off
+            try {
+                val pm = ctx.getSystemService(android.os.PowerManager::class.java)
+                @Suppress("DEPRECATION")
+                pm.newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "posttest:post")
+                    .acquire(5000)
+            } catch (_: Exception) {}
             val open = Intent(ctx, PostActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 .putExtra("id", p.id)
-            val pi = PendingIntent.getActivity(ctx, p.id.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            channels(ctx)
-            val n = NotificationCompat.Builder(ctx, CH_POST)
-                .setSmallIcon(android.R.drawable.ic_dialog_email)
-                .setContentTitle(p.title.ifBlank { "پۆستی نوێ" })
-                .setContentText(p.text)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(p.text))
-                .setPriority(NotificationCompat.PRIORITY_MAX)
-                .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-                .setAutoCancel(true)
-                .setContentIntent(pi)
-                .setFullScreenIntent(pi, true)
-                .build()
-            try { ctx.getSystemService(NotificationManager::class.java).notify(p.id.hashCode(), n) } catch (_: Exception) {}
-            // With "display over other apps" allowed, Android lets us open the page directly.
-            if (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(ctx)) {
-                try { ctx.startActivity(open) } catch (_: Exception) {}
-            }
+            // "display over other apps" lets the app open its page from the background
+            try { ctx.startActivity(open) } catch (_: Exception) {}
         }
     }
 }

@@ -80,7 +80,16 @@ class MainActivity : AppCompatActivity() {
         if (Posts.enabled(this)) PostService.start(this)
     }
 
-    override fun onResume() { super.onResume(); refresh() }
+    private var asked = false
+    override fun onResume() {
+        super.onResume(); refresh()
+        // the post can only jump onto the screen with this permission: ask for it right away
+        if (!asked && Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
+            asked = true
+            toast("ڕێگە بدە بە «پیشاندان لەسەر ئەپەکانی تر» تا پۆست یەکسەر پڕ بە شاشە دەربکەوێت")
+            try { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) } catch (_: Exception) {}
+        }
+    }
 
     private fun refresh() {
         status.text = if (Posts.enabled(this)) "🟢 چالاکە — هەر پۆستێک بنێردرێت یەکسەر لەسەر شاشەی هەموو ئەو مۆبایلانە دەردەکەوێت کە ئەم ئەپەیان تێدایە."
