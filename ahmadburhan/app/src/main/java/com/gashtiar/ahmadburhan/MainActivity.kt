@@ -83,6 +83,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        web.addJavascriptInterface(Bridge(), "AndroidApp")
         root.addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         offline = TextView(this).apply {
             text = "🌐 ئینتەرنێت نییە\n\nکرتە بکە بۆ هەوڵدانەوە"
@@ -110,6 +111,21 @@ class MainActivity : ComponentActivity() {
 
     private fun openOutside(u: String) {
         try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+    }
+
+    /** Lets the site's settings page switch the app's own pop-up posts and their sound on and off. */
+    inner class Bridge {
+        @JavascriptInterface fun isLive(): Boolean = Store.bool("live", true)
+        @JavascriptInterface fun setLive(on: Boolean) {
+            Store.put("live", on)
+            runOnUiThread { if (on) ListenerService.start(this@MainActivity) else ListenerService.stop(this@MainActivity) }
+        }
+        @JavascriptInterface fun isMuted(): Boolean = Store.bool("mute", false)
+        @JavascriptInterface fun setMuted(on: Boolean) { Store.put("mute", on) }
+        @JavascriptInterface fun canPopUp(): Boolean = Settings.canDrawOverlays(this@MainActivity)
+        @JavascriptInterface fun askPopUp() {
+            runOnUiThread { try { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) } catch (_: Exception) {} }
+        }
     }
 
     override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); web.saveState(out) }

@@ -34,6 +34,7 @@ class ListenerService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!Store.bool("live", true)) { stopSelf(); return START_NOT_STICKY }
         if (!running) { running = true; Thread { loop() }.start() }
         return START_STICKY
     }

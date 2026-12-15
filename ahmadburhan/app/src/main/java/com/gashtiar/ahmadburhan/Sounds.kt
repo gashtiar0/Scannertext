@@ -21,7 +21,7 @@ object Sounds {
 
     fun play(ctx: Context, sound: String, file: File? = null) {
         stop()
-        if (sound.isEmpty()) return
+        if (sound.isEmpty() || Store.bool("mute", false)) return
         Thread {
             try {
                 val own = file ?: Posts.customSound(ctx)
