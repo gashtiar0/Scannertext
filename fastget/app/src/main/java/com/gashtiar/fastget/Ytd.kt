@@ -59,6 +59,14 @@ object Ytd {
         }
     }
 
+    suspend fun update(ctx: Context) = withContext(Dispatchers.IO) {
+        runCatching {
+            waitReady()
+            YoutubeDL.getInstance().updateYoutubeDL(ctx.applicationContext, YoutubeDL.UpdateChannel.STABLE)
+            engine.value = YoutubeDL.getInstance().version(ctx.applicationContext) ?: engine.value
+        }
+    }
+
     suspend fun info(url: String): Info = withContext(Dispatchers.IO) {
         waitReady()
         val i = YoutubeDL.getInstance().getInfo(url)

@@ -9,7 +9,11 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -77,42 +81,94 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class Tab(val label: String, val icon: ImageVector) {
-    Home("داگرتن", Icons.Rounded.Download), List("داگیراوەکان", Icons.Rounded.FolderOpen), Settings("ڕێکخستن", Icons.Rounded.Settings)
+    Home("داگرتن", Icons.Rounded.Download), Sites("ماڵپەڕەکان", Icons.Rounded.Language), List("داگیراوەکان", Icons.Rounded.FolderOpen), Settings("ڕێکخستن", Icons.Rounded.Settings)
 }
 
 @Composable
 private fun App(shared: MutableState<String>) {
     var tab by remember { mutableStateOf(Tab.Home) }
+    var splash by remember { mutableStateOf(true) }
+    var vault by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(1700); splash = false }
     LaunchedEffect(shared.value) { if (shared.value.isNotBlank()) tab = Tab.Home }
+    Box(Modifier.fillMaxSize()) {
+        AnimatedVisibility(!splash, enter = fadeIn(tween(600)) + scaleIn(tween(600), initialScale = 0.96f)) {
+            Main(tab, { tab = it }, shared) { vault = true }
+        }
+        AnimatedVisibility(splash, enter = fadeIn(tween(0)), exit = fadeOut(tween(500)) + scaleOut(tween(500), targetScale = 1.15f)) { Splash() }
+        AnimatedVisibility(vault, enter = slideInVertically(tween(380)) { it } + fadeIn(), exit = slideOutVertically(tween(300)) { it } + fadeOut()) {
+            VaultScreen { vault = false }
+        }
+    }
+}
+
+@Composable
+private fun Splash() {
+    var go by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { go = true }
+    val logo by animateFloatAsState(if (go) 1f else 0.2f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow), label = "l")
+    val turn by animateFloatAsState(if (go) 0f else -90f, tween(900, easing = FastOutSlowInEasing), label = "r")
+    val text by animateFloatAsState(if (go) 1f else 0f, tween(700, delayMillis = 350), label = "t")
+    val bar by animateFloatAsState(if (go) 1f else 0f, tween(1300, delayMillis = 300, easing = FastOutSlowInEasing), label = "b")
+    val glow = rememberInfiniteTransition(label = "g").animateFloat(0.35f, 0.8f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "gg")
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF1A0A10), Bg, Bg))), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(contentAlignment = Alignment.Center) {
+                Box(Modifier.size(150.dp).scale(logo).graphicsLayer { alpha = glow.value }.clip(CircleShape)
+                    .background(Brush.radialGradient(listOf(Red.copy(alpha = 0.6f), Color.Transparent))))
+                Box(Modifier.size(96.dp).scale(logo).rotate(turn).clip(RoundedCornerShape(30.dp))
+                    .background(Brush.linearGradient(listOf(Red, Color(0xFF8B1E3F)))), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Bolt, null, tint = Color.White, modifier = Modifier.size(56.dp))
+                }
+            }
+            Spacer(Modifier.height(22.dp))
+            Text("داگری خێرا", fontSize = 34.sp, fontWeight = FontWeight.Black, color = Color.White,
+                modifier = Modifier.graphicsLayer { alpha = text; translationY = (1 - text) * 40f })
+            Text("بێ ڕیکلام · بێبەرامبەر · خێرا", color = Muted, fontSize = 13.sp, modifier = Modifier.graphicsLayer { alpha = text })
+            Spacer(Modifier.height(28.dp))
+            Box(Modifier.width(160.dp).height(4.dp).clip(CircleShape).background(Card2)) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(bar).clip(CircleShape).background(Brush.horizontalGradient(listOf(Color(0xFF8B1E3F), Red))))
+            }
+        }
+    }
+}
+
+@Composable
+private fun Main(tab: Tab, setTab: (Tab) -> Unit, shared: MutableState<String>, openVault: () -> Unit) {
     Scaffold(
         containerColor = Bg,
         topBar = {
-            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Red), contentAlignment = Alignment.Center) {
+            if (tab != Tab.Sites) Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(listOf(Red, Color(0xFF8B1E3F)))), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Bolt, null, tint = Color.White)
                 }
                 Spacer(Modifier.width(10.dp))
-                Column {
+                Column(Modifier.weight(1f)) {
                     Text("داگری خێرا", fontWeight = FontWeight.Bold, fontSize = 21.sp)
                     Text("بێ ڕیکلام · بێبەرامبەر", color = Muted, fontSize = 11.sp)
                 }
-            }
+                IconButton(onClick = openVault) { Icon(Icons.Rounded.Lock, null, tint = Muted) }
+            } else Spacer(Modifier.statusBarsPadding())
         },
         bottomBar = {
             NavigationBar(containerColor = Card, tonalElevation = 0.dp) {
                 Tab.entries.forEach { t ->
-                    NavigationBarItem(tab == t, { tab = t }, { Icon(t.icon, null) }, label = { Text(t.label) },
+                    NavigationBarItem(tab == t, { setTab(t) }, { Icon(t.icon, null) }, label = { Text(t.label, fontSize = 11.sp, maxLines = 1) },
                         colors = NavigationBarItemDefaults.colors(indicatorColor = Red, selectedIconColor = Color.White, selectedTextColor = Red,
                             unselectedIconColor = Muted, unselectedTextColor = Muted))
                 }
             }
         }
     ) { pad ->
-        Box(Modifier.padding(pad).fillMaxSize()) {
-            when (tab) {
-                Tab.Home -> HomeTab(shared) { tab = Tab.List }
+        AnimatedContent(tab, Modifier.padding(pad).fillMaxSize(), transitionSpec = {
+            val dir = if (targetState.ordinal > initialState.ordinal) -1 else 1
+            (fadeIn(tween(300)) + slideInHorizontally(tween(300)) { dir * it / 6 }) togetherWith (fadeOut(tween(180)) + slideOutHorizontally(tween(180)) { -dir * it / 6 })
+        }, label = "tabs") { t ->
+            when (t) {
+                Tab.Home -> HomeTab(shared) { setTab(Tab.List) }
+                Tab.Sites -> SitesTab { }
                 Tab.List -> ListTab()
-                Tab.Settings -> SettingsTab()
+                Tab.Settings -> SettingsTab(openVault) { setTab(Tab.List) }
             }
         }
     }
@@ -136,7 +192,12 @@ private fun HomeTab(shared: MutableState<String>, onStarted: () -> Unit) {
         if (Dl.blocked(u)) { error = "ئەم ماڵپەڕە پارێزراوە (DRM) و ناتوانرێت دابگیرێت."; return }
         busy = true
         scope.launch {
-            suspend fun viaEngine(): Boolean = runCatching { vinfo = Ytd.info(u); vurl = u; true }.getOrElse { false }
+            suspend fun viaEngine(): Boolean = runCatching {
+                val inf = Ytd.info(u); val q = Vault.quality(ctx)
+                if (q != "ask") { Ytd.start(ctx, u, q, inf.title); Toast.makeText(ctx, "⬇ دەستی پێکرد", Toast.LENGTH_SHORT).show(); onStarted() }
+                else { vinfo = inf; vurl = u }
+                true
+            }.getOrElse { false }
             try {
                 if (Dl.social(u)) {
                     if (!viaEngine()) error = "ڤیدیۆکە نەدۆزرایەوە — دڵنیابە لینکەکە گشتییە (Public) و ئینتەرنێت هەیە."
@@ -332,6 +393,11 @@ private fun DownloadRow(it: Item, s: State?) {
                         .putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null)) }
                 }
             }
+            if (done) SmallBtn(Icons.Rounded.VisibilityOff, "شاردنەوە") {
+                runCatching { Vault.hide(ctx, Dl.uri(ctx, it.id)!!, it.title); Dl.remove(ctx, it.id) }
+                    .onSuccess { Toast.makeText(ctx, "🔒 خرایە ناو ڤاوڵت", Toast.LENGTH_SHORT).show() }
+                    .onFailure { e -> Toast.makeText(ctx, "نەکرا: ${e.message}", Toast.LENGTH_SHORT).show() }
+            }
             if (failed && status != -1) SmallBtn(Icons.Rounded.Refresh, "دووبارە") { Dl.retry(ctx, it) }
             Spacer(Modifier.weight(1f))
             SmallBtn(Icons.Rounded.DeleteOutline, if (done) "سڕینەوە" else "هەڵوەشاندنەوە") { Dl.remove(ctx, it.id) }
@@ -368,6 +434,11 @@ private fun JobRow(j: Job) {
                         .putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null)) }
                 }
             }
+            if (st == 1) SmallBtn(Icons.Rounded.VisibilityOff, "شاردنەوە") {
+                runCatching { val u = j.uri!!; Vault.hide(ctx, u, j.title.value); runCatching { ctx.contentResolver.delete(u, null, null) }; Ytd.cancel(j) }
+                    .onSuccess { Toast.makeText(ctx, "🔒 خرایە ناو ڤاوڵت", Toast.LENGTH_SHORT).show() }
+                    .onFailure { e -> Toast.makeText(ctx, "نەکرا: ${e.message}", Toast.LENGTH_SHORT).show() }
+            }
             if (st == 2) SmallBtn(Icons.Rounded.Refresh, "دووبارە") { Ytd.retry(ctx, j) }
             Spacer(Modifier.weight(1f))
             SmallBtn(Icons.Rounded.DeleteOutline, if (st == 0) "هەڵوەشاندنەوە" else "لابردن") { Ytd.cancel(j) }
@@ -385,29 +456,72 @@ private fun SmallBtn(icon: ImageVector, text: String, onClick: () -> Unit) {
 // ---------------------------------------------------------------- settings
 
 @Composable
-private fun SettingsTab() {
+private fun SetRow(icon: ImageVector, title: String, sub: String, tint: Color = Red, onClick: (() -> Unit)? = null, end: @Composable () -> Unit = { Icon(Icons.Rounded.ChevronLeft, null, tint = Muted) }) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Card).let { if (onClick != null) it.clickable { onClick() } else it }.padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(tint.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = tint) }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) { Text(title, fontWeight = FontWeight.Medium); Text(sub, color = Muted, fontSize = 12.sp) }
+        end()
+    }
+}
+
+@Composable
+private fun Section(t: String) { Text(t, color = Red, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp, start = 4.dp)) }
+
+@Composable
+private fun SettingsTab(openVault: () -> Unit, openList: () -> Unit) {
     val ctx = LocalContext.current
-    Dl.changed.intValue
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Card).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Wifi, null, tint = Red); Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) { Text("تەنها بە Wi‑Fi دابگرە", fontWeight = FontWeight.Medium); Text("بۆ ئەوەی ئینتەرنێتی مۆبایلەکەت تەواو نەبێت", color = Muted, fontSize = 12.sp) }
-            Switch(Dl.wifiOnly(ctx), { Dl.setWifiOnly(ctx, it) }, colors = SwitchDefaults.colors(checkedTrackColor = Red))
+    Dl.changed.intValue; Vault.changed.intValue
+    val scope = rememberCoroutineScope()
+    var updating by remember { mutableStateOf(false) }
+    val q = Vault.quality(ctx)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // vault card
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(Color(0xFF2B1030), Color(0xFF5A1530), Red)))
+            .clickable { openVault() }.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(54.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Lock, null, tint = Color.White, modifier = Modifier.size(30.dp))
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text("ڤاوڵتی نهێنی", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(if (Vault.hasPin(ctx)) "${Vault.files(ctx).size} فایلی شاراوە · بە وشەی نهێنی" else "فایلەکانت بشارەوە بە وشەی نهێنی و گیمەیڵ", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
+            }
+            Icon(Icons.Rounded.ChevronLeft, null, tint = Color.White)
         }
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Card).clickable {
-            runCatching { ctx.startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) }
-        }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Folder, null, tint = Red); Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) { Text("بوخچەی داگرتنەکان", fontWeight = FontWeight.Medium); Text("Download/FastGet", color = Muted, fontSize = 12.sp) }
-            Icon(Icons.Rounded.ChevronLeft, null, tint = Muted)
-        }
+        Section("داگرتن")
+        SetRow(Icons.Rounded.FolderOpen, "داگیراوەکان", "هەموو ئەو شتانەی داتگرتوون", onClick = openList)
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Card).padding(16.dp)) {
-            Text("دەربارە", fontWeight = FontWeight.Bold, color = Red)
-            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.HighQuality, null, tint = Red); Spacer(Modifier.width(12.dp))
+                Column { Text("کوالیتی بنەڕەت", fontWeight = FontWeight.Medium); Text("بۆ ڤیدیۆی فەیسبووک، تیکتۆک، یوتیوب…", color = Muted, fontSize = 12.sp) }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("ask" to "بپرسە", "best" to "باشترین", "480" to "480p", "audio" to "MP3").forEach { (k, l) ->
+                    val sel = q == k
+                    val bg by animateColorAsState(if (sel) Red else Card2, label = "c")
+                    Text(l, Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(bg).clickable { Vault.setQuality(ctx, k) }.padding(vertical = 10.dp),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontSize = 13.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
+                }
+            }
+        }
+        SetRow(Icons.Rounded.Wifi, "تەنها بە Wi‑Fi", "بۆ ئەوەی ئینتەرنێتی مۆبایلەکەت تەواو نەبێت", end = {
+            Switch(Dl.wifiOnly(ctx), { Dl.setWifiOnly(ctx, it) }, colors = SwitchDefaults.colors(checkedTrackColor = Red))
+        })
+        SetRow(Icons.Rounded.Folder, "بوخچەی داگرتنەکان", "Download/FastGet", onClick = { runCatching { ctx.startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) } })
+        Section("بزوێنەر")
+        SetRow(Icons.Rounded.Bolt, "نوێکردنەوەی بزوێنەری داگرتن", "yt-dlp ${Ytd.engine.value} · بۆ ئەوەی فەیسبووک و تیکتۆک هەمیشە ئیش بکەن",
+            onClick = { if (!updating) { updating = true; scope.launch { Ytd.update(ctx); updating = false; Toast.makeText(ctx, "✓ ${Ytd.engine.value}", Toast.LENGTH_SHORT).show() } } },
+            end = { if (updating) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Red) else Icon(Icons.Rounded.Refresh, null, tint = Muted) })
+        Section("دەربارە")
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Card).padding(16.dp)) {
             listOf("✓ هیچ ڕیکلامێک نییە", "✓ بێبەرامبەرە بۆ هەمیشە", "✓ هیچ زانیارییەکت کۆ ناکاتەوە", "✓ هەرگیز ناچارت ناکات نوێی بکەیتەوە",
-                "⚙️ بزوێنەری داگرتن: yt-dlp ${Ytd.engine.value}", "ℹ️ تەنها شتێک دابگرە کە مافی خۆتە یان ڕێگەپێدراوە.").forEach {
+                "ℹ️ تەنها شتێک دابگرە کە مافی خۆتە یان ڕێگەپێدراوە.").forEach {
                 Text(it, fontSize = 13.sp, modifier = Modifier.padding(vertical = 3.dp))
             }
         }
+        Spacer(Modifier.height(20.dp))
     }
 }

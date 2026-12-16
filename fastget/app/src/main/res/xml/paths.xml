@@ -2,4 +2,5 @@
 <paths>
     <external-files-path name="dl" path="." />
     <external-path name="ext" path="." />
+    <files-path name="vault" path="vault/" />
 </paths>
