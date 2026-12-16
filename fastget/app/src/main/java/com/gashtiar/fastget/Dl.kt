@@ -26,11 +26,18 @@ object Dl {
     val changed = mutableIntStateOf(0)
 
     /** Sites whose rules do not allow downloading their videos. */
-    private val BLOCKED = listOf("youtube.com", "youtu.be", "facebook.com", "fb.watch", "instagram.com", "tiktok.com",
-        "twitter.com", "x.com", "snapchat.com", "netflix.com", "spotify.com", "shahid.mbc.net", "disneyplus.com")
+    private val BLOCKED = listOf("netflix.com", "spotify.com", "shahid.mbc.net", "disneyplus.com")
     fun blocked(u: String): Boolean {
         val h = runCatching { Uri.parse(u).host ?: "" }.getOrDefault("").lowercase()
         return BLOCKED.any { h == it || h.endsWith(".$it") }
+    }
+
+    private val SOCIAL = listOf("youtube.com", "youtu.be", "facebook.com", "fb.watch", "fb.com", "instagram.com", "tiktok.com",
+        "twitter.com", "x.com", "snapchat.com", "vimeo.com", "dailymotion.com", "reddit.com", "threads.net", "pinterest.com",
+        "soundcloud.com", "likee.video", "kwai.com", "rumble.com", "twitch.tv", "telegram.me", "t.me")
+    fun social(u: String): Boolean {
+        val h = runCatching { Uri.parse(u).host ?: "" }.getOrDefault("").lowercase()
+        return SOCIAL.any { h == it || h.endsWith(".$it") }
     }
 
     fun normalize(raw: String): String {

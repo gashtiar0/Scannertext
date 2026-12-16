@@ -128,16 +128,25 @@ private fun HomeTab(shared: MutableState<String>, onStarted: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var found by remember { mutableStateOf<List<Candidate>?>(null) }
     var error by remember { mutableStateOf("") }
+    var vinfo by remember { mutableStateOf<Info?>(null) }
+    var vurl by remember { mutableStateOf("") }
 
     fun check(raw: String) {
-        val u = Dl.normalize(raw); link = u; found = null; error = ""
-        if (Dl.blocked(u)) { error = "ئەم ماڵپەڕە ڕێگە نادات ڤیدیۆکانی دابگیرێن، بۆیە ئەم ئەپە لێی داناگرێت."; return }
+        val u = Dl.normalize(raw); link = u; found = null; error = ""; vinfo = null
+        if (Dl.blocked(u)) { error = "ئەم ماڵپەڕە پارێزراوە (DRM) و ناتوانرێت دابگیرێت."; return }
         busy = true
         scope.launch {
+            suspend fun viaEngine(): Boolean = runCatching { vinfo = Ytd.info(u); vurl = u; true }.getOrElse { false }
             try {
-                val r = withContext(Dispatchers.IO) { Dl.resolve(u) }
-                if (r.isEmpty()) error = "هیچ فایلێکی ڤیدیۆ، دەنگ یان فایلێکی تر لەم پەڕەیەدا نەدۆزرایەوە." else found = r
-            } catch (e: Exception) { error = "نەکرایەوە: ${e.message ?: "هەڵە"} — لینکەکە یان ئینتەرنێت بپشکنە." }
+                if (Dl.social(u)) {
+                    if (!viaEngine()) error = "ڤیدیۆکە نەدۆزرایەوە — دڵنیابە لینکەکە گشتییە (Public) و ئینتەرنێت هەیە."
+                } else {
+                    val r = runCatching { withContext(Dispatchers.IO) { Dl.resolve(u) } }.getOrDefault(emptyList())
+                    val pageOnly = r.isEmpty() || r.all { it.mime.contains("html") }
+                    if (!pageOnly) found = r
+                    else if (!viaEngine()) error = "هیچ ڤیدیۆ، دەنگ یان فایلێک لەم لینکەدا نەدۆزرایەوە."
+                }
+            } catch (e: Exception) { error = "نەکرایەوە: ${e.message ?: "هەڵە"}" }
             busy = false
         }
     }
@@ -178,6 +187,27 @@ private fun HomeTab(shared: MutableState<String>, onStarted: () -> Unit) {
         }
         Spacer(Modifier.height(14.dp))
         if (error.isNotEmpty()) Text(error, color = Color(0xFFFFB4B4), modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Card).padding(14.dp))
+        vinfo?.let { v ->
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Movie, null, tint = Red, modifier = Modifier.size(34.dp)); Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(v.title, maxLines = 3, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
+                        if (v.duration > 0) Text("%d:%02d".format(v.duration / 60, v.duration % 60), color = Muted, fontSize = 12.sp)
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                listOf(Triple("best", "🎬 ڤیدیۆ — باشترین کوالیتی (تا 1080p)", Icons.Rounded.HighQuality),
+                    Triple("480", "📱 ڤیدیۆ — 480p (بچووک)", Icons.Rounded.Movie),
+                    Triple("audio", "🎵 تەنها دەنگ — MP3", Icons.Rounded.MusicNote)).forEach { (k, label, ic) ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(14.dp)).background(Card2)
+                        .clickable { Ytd.start(ctx, vurl, k, v.title); Toast.makeText(ctx, "⬇ دەستی پێکرد", Toast.LENGTH_SHORT).show(); vinfo = null; onStarted() }
+                        .padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(ic, null, tint = Red); Spacer(Modifier.width(10.dp)); Text(label, Modifier.weight(1f)); Icon(Icons.Rounded.Download, null, tint = Green)
+                    }
+                }
+            }
+        }
         found?.let { list ->
             Text("${list.size} شت دۆزرایەوە — کرتە لەسەر ئەوە بکە کە دەتەوێت:", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(4.dp))
             list.forEach { c ->
@@ -202,8 +232,9 @@ private fun HomeTab(shared: MutableState<String>, onStarted: () -> Unit) {
                 }
             }
         }
-        if (found == null && error.isEmpty()) {
+        if (found == null && vinfo == null && error.isEmpty()) {
             Spacer(Modifier.height(6.dp))
+            Tip(Icons.Rounded.Public, "فەیسبووک، ئینستاگرام، تیکتۆک، یوتیوب، X و 1000+ ماڵپەڕی تر.")
             Tip(Icons.Rounded.Share, "لە هەر ئەپێک لینکێک «Share» بکە بۆ «داگری خێرا» — خۆی دەیدۆزێتەوە.")
             Tip(Icons.Rounded.PlayCircle, "ڤیدیۆ و دەنگەکان لە ناو ئەپەکەدا لێ دەدرێن.")
             Tip(Icons.Rounded.Folder, "فایلەکان لە بوخچەی Download/FastGet دا پاشەکەوت دەکرێن.")
@@ -241,7 +272,7 @@ private fun ListTab() {
             delay(if (states.values.any { it.status == DownloadManager.STATUS_RUNNING || it.status == DownloadManager.STATUS_PENDING }) 700 else 2500)
         }
     }
-    if (items.isEmpty()) {
+    if (items.isEmpty() && Ytd.jobs.isEmpty()) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Icon(Icons.Rounded.CloudDownload, null, tint = Muted, modifier = Modifier.size(64.dp))
             Text("هێشتا هیچ شتێکت دانەگرتووە", color = Muted)
@@ -249,6 +280,7 @@ private fun ListTab() {
         return
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(Ytd.jobs.toList(), key = { "j" + it.id }) { j -> JobRow(j) }
         items(items, key = { it.id }) { it -> DownloadRow(it, states[it.id]) }
     }
 }
@@ -308,6 +340,42 @@ private fun DownloadRow(it: Item, s: State?) {
 }
 
 @Composable
+private fun JobRow(j: Job) {
+    val ctx = LocalContext.current
+    val st = j.status.value
+    fun openIt() { j.uri?.let { u -> ctx.startActivity(Intent(ctx, PlayerActivity::class.java).setData(u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) } }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).clickable(enabled = st == 1) { openIt() }.padding(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(Card2), contentAlignment = Alignment.Center) {
+                Icon(if (j.kind == "audio") Icons.Rounded.MusicNote else Icons.Rounded.Movie, null, tint = if (st == 1) Green else Red)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(j.title.value, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
+                Text(j.line.value, color = if (st == 1) Green else if (st == 2) Color(0xFFFFB4B4) else Muted, fontSize = 12.sp)
+            }
+        }
+        if (st == 0) {
+            Spacer(Modifier.height(10.dp))
+            if (j.progress.value > 0f) LinearProgressIndicator(progress = { j.progress.value }, Modifier.fillMaxWidth().height(6.dp).clip(CircleShape), color = Red, trackColor = Card2)
+            else LinearProgressIndicator(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape), color = Red, trackColor = Card2)
+        }
+        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (st == 1) {
+                SmallBtn(Icons.Rounded.PlayArrow, "لێدان") { openIt() }
+                SmallBtn(Icons.Rounded.Share, "ناردن") {
+                    j.uri?.let { u -> ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(j.mime.ifEmpty { "*/*" })
+                        .putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null)) }
+                }
+            }
+            if (st == 2) SmallBtn(Icons.Rounded.Refresh, "دووبارە") { Ytd.retry(ctx, j) }
+            Spacer(Modifier.weight(1f))
+            SmallBtn(Icons.Rounded.DeleteOutline, if (st == 0) "هەڵوەشاندنەوە" else "لابردن") { Ytd.cancel(j) }
+        }
+    }
+}
+
+@Composable
 private fun SmallBtn(icon: ImageVector, text: String, onClick: () -> Unit) {
     TextButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 10.dp)) {
         Icon(icon, null, tint = Red, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(text, color = Text1, fontSize = 13.sp)
@@ -337,7 +405,7 @@ private fun SettingsTab() {
             Text("دەربارە", fontWeight = FontWeight.Bold, color = Red)
             Spacer(Modifier.height(6.dp))
             listOf("✓ هیچ ڕیکلامێک نییە", "✓ بێبەرامبەرە بۆ هەمیشە", "✓ هیچ زانیارییەکت کۆ ناکاتەوە", "✓ هەرگیز ناچارت ناکات نوێی بکەیتەوە",
-                "ℹ️ لە یوتیوب، فەیسبووک، ئینستاگرام و تیکتۆک داناگرێت، چونکە ئەو ماڵپەڕانە ڕێگە نادەن.").forEach {
+                "⚙️ بزوێنەری داگرتن: yt-dlp ${Ytd.engine.value}", "ℹ️ تەنها شتێک دابگرە کە مافی خۆتە یان ڕێگەپێدراوە.").forEach {
                 Text(it, fontSize = 13.sp, modifier = Modifier.padding(vertical = 3.dp))
             }
         }
