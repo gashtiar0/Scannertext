@@ -29,6 +29,7 @@ class BrowserActivity : Activity() {
     private lateinit var fwdBtn: TextView
     private lateinit var card: LinearLayout
     private lateinit var cardSub: TextView
+    private lateinit var cardTitle: TextView
     private lateinit var yes: TextView
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val asked = HashSet<String>()     // what we already asked about on this page
@@ -117,6 +118,16 @@ class BrowserActivity : Activity() {
                 ask("دایبەزێنم؟", c.name) { Dl.start(applicationContext, c); toast("⬇ دەستی پێکرد") }
             }
         }
+        web.setOnLongClickListener {
+            val h = web.hitTestResult
+            if (h.type == WebView.HitTestResult.IMAGE_TYPE || h.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) {
+                val src = h.extra ?: return@setOnLongClickListener false
+                if (!src.startsWith("http")) return@setOnLongClickListener false
+                var name = URLUtil.guessFileName(src, null, "image/jpeg"); if (!name.contains('.')) name += ".jpg"
+                ask("وێنەکە دابەزێنم؟", name) { Dl.start(applicationContext, Candidate(src, name, "image/jpeg", -1)); toast("⬇ دەستی پێکرد") }
+                true
+            } else false
+        }
         col.addView(web, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
 
         // ---------- "download?" card
@@ -125,7 +136,8 @@ class BrowserActivity : Activity() {
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(RED, Color.parseColor("#8B1E3F"))).apply { cornerRadius = dp(24).toFloat() }
             visibility = View.GONE; layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
-        card.addView(TextView(this).apply { text = "⬇  دایبەزێنم؟"; textSize = 19f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
+        cardTitle = TextView(this).apply { text = "⬇  دایبەزێنم؟"; textSize = 19f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD }
+        card.addView(cardTitle)
         cardSub = TextView(this).apply { textSize = 13f; setTextColor(Color.parseColor("#E6FFFFFF")); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
         card.addView(cardSub)
         val btns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(12), 0, 0) }
@@ -188,16 +200,16 @@ class BrowserActivity : Activity() {
     private fun downloadPage(direct: String?) {
         hideCard()
         // a plain file (not a stream) goes straight to the download manager; everything else goes through the engine
-        if (direct != null && !direct.contains(".m3u8", true) && !Dl.social(pageUrl)) {
-            val c = Candidate(direct, URLUtil.guessFileName(direct, null, null), "", -1)
-            Dl.start(applicationContext, c); toast("⬇ دەستی پێکرد"); return
-        }
+        val clean = direct?.let { cleanMedia(it) }
+        if (clean != null && !clean.contains(".m3u8", true) && !Dl.social(pageUrl)) { startDirect(clean); return }
         val target = pageUrl.ifEmpty { direct ?: return }
         toast("⏳ دۆزینەوەی ڤیدیۆکە…")
         scope.launch {
             val info = runCatching { Ytd.info(target) }.getOrNull()
+            // stories and other things the engine can't read: take the file the page itself is playing
+            if (info == null && clean != null && !clean.contains(".m3u8", true)) { startDirect(clean); return@launch }
             val url = if (info != null) target else direct
-            if (url == null) { toast("ڤیدیۆکە نەدۆزرایەوە لەم پەڕەیەدا"); return@launch }
+            if (url == null) { toast("ڤیدیۆکە نەدۆزرایەوە — ئەگەر ستۆرییە، سەرەتا لێرە چوونەژوورەوە بکە و ستۆرییەکە لێ بدە"); return@launch }
             val title = info?.title ?: web.title ?: "ڤیدیۆ"
             val q = Vault.quality(applicationContext)
             if (q != "ask") { Ytd.start(applicationContext, url, q, title); toast("⬇ دەستی پێکرد"); return@launch }
@@ -209,8 +221,23 @@ class BrowserActivity : Activity() {
         }
     }
 
+    /** Facebook/Instagram players fetch pieces with byte ranges; ask for the whole file instead. */
+    private fun cleanMedia(u: String): String = runCatching {
+        val uri = android.net.Uri.parse(u)
+        if (uri.getQueryParameter("bytestart") == null && uri.getQueryParameter("byteend") == null) return u
+        val b = uri.buildUpon().clearQuery()
+        uri.queryParameterNames.filter { it != "bytestart" && it != "byteend" }.forEach { k -> uri.getQueryParameters(k).forEach { b.appendQueryParameter(k, it) } }
+        b.build().toString()
+    }.getOrDefault(u)
+
+    private fun startDirect(u: String) {
+        var name = URLUtil.guessFileName(u, null, null)
+        if (!name.contains('.') || name.endsWith(".bin")) name = "story_${System.currentTimeMillis()}.mp4"
+        Dl.start(applicationContext, Candidate(u, name, "", -1)); toast("⬇ دەستی پێکرد")
+    }
+
     private fun ask(title: String, sub: String, onYes: () -> Unit) {
-        cardSub.text = sub
+        cardSub.text = sub; cardTitle.text = "⬇  $title"
         yes.setOnClickListener { hideCard(); onYes() }
         if (card.visibility != View.VISIBLE) {
             card.visibility = View.VISIBLE; card.translationY = dp(220).toFloat(); card.alpha = 0f

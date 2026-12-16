@@ -51,7 +51,14 @@ class MainActivity : ComponentActivity() {
                     } else if (r.isForMainFrame) v.loadDataWithBaseURL(null, OFFLINE, "text/html", "utf-8", null)
                 }
             }
-            webChromeClient = WebChromeClient()
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<android.net.Uri>>, p: FileChooserParams): Boolean {
+                    launch(p.createIntent().putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.mode == FileChooserParams.MODE_OPEN_MULTIPLE)) { rc, d ->
+                        cb.onReceiveValue(FileChooserParams.parseResult(rc, d) ?: d?.clipData?.let { c -> Array(c.itemCount) { c.getItemAt(it).uri } })
+                    }
+                    return true
+                }
+            }
         }
         setContentView(web)
         web.loadUrl(SITE)

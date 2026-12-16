@@ -41,7 +41,32 @@ object Ytd {
     val jobs = java.util.concurrent.CopyOnWriteArrayList<Job>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    private var appCtx: Context? = null
+
+    /** Cookies from the in-app browser, so stories and posts you can see while logged in can be downloaded. */
+    private fun withLogin(r: YoutubeDLRequest, url: String) {
+        val ctx = appCtx ?: return
+        runCatching { r.addOption("--user-agent", android.webkit.WebSettings.getDefaultUserAgent(ctx).replace("; wv", "")) }
+        val host = runCatching { Uri.parse(url).host ?: "" }.getOrDefault("")
+        if (host.isEmpty()) return
+        val parts = host.split('.'); val base = if (parts.size >= 2) parts.takeLast(2).joinToString(".") else host
+        val cm = runCatching { android.webkit.CookieManager.getInstance() }.getOrNull() ?: return
+        val lines = StringBuilder("# Netscape HTTP Cookie File\n")
+        var any = false
+        for (h in setOf(host, base, "www.$base", "m.$base")) {
+            val c = cm.getCookie("https://$h/") ?: continue
+            c.split(";").map { it.trim() }.filter { it.contains('=') }.forEach { kv ->
+                val k = kv.substringBefore('='); val v = kv.substringAfter('=')
+                lines.append(".$base\tTRUE\t/\tTRUE\t2147483647\t$k\t$v\n"); any = true
+            }
+        }
+        if (!any) return
+        val f = File(ctx.cacheDir, "cookies_$base.txt"); f.writeText(lines.toString())
+        r.addOption("--cookies", f.absolutePath)
+    }
+
     fun boot(app: Application) {
+        appCtx = app
         scope.launch {
             runCatching {
                 YoutubeDL.getInstance().init(app)
@@ -67,7 +92,8 @@ object Ytd {
 
     suspend fun info(url: String): Info = withContext(Dispatchers.IO) {
         waitReady()
-        val i = YoutubeDL.getInstance().getInfo(url)
+        val rq = YoutubeDLRequest(url); withLogin(rq, url); rq.addOption("--no-playlist")
+        val i = YoutubeDL.getInstance().getInfo(rq)
         Info(i.title ?: "ڤیدیۆ", i.thumbnail ?: "", i.duration)
     }
 
@@ -91,6 +117,7 @@ object Ytd {
             r.addOption("-o", dir.absolutePath + "/%(title).80B.%(ext)s")
             r.addOption("--no-playlist")
             r.addOption("--no-mtime")
+            withLogin(r, job.url)
             when (job.kind) {
                 "audio" -> { r.addOption("-x"); r.addOption("--audio-format", "mp3"); r.addOption("--audio-quality", "0") }
                 "480" -> { r.addOption("-f", "bv*[height<=480]+ba/b[height<=480]/best"); r.addOption("--merge-output-format", "mp4") }

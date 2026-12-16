@@ -124,6 +124,45 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun historyRemove(time: String) = History.remove(ctx, time.toLongOrNull() ?: 0)
     @JavascriptInterface fun historyClear() = History.clear(ctx)
 
+    // ------------------------------------------------ picked folders and files (Snaptube, WhatsApp statuses, anything)
+    /** Ask the user for a folder. hint is a path like "snaptube/download" to open the picker there. */
+    @JavascriptInterface fun pickFolder(hint: String, id: String) = ui {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        if (android.os.Build.VERSION.SDK_INT >= 26) Files.initialUri(hint)?.let { i.putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI, it) }
+        a.launch(i) { _, d -> val u = d?.data; if (u != null) Files.persist(ctx, u); cb(id, JSONObject().put("uri", u?.toString() ?: "")) }
+    }
+    @JavascriptInterface fun pickFiles(mime: String, id: String) = ui {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime.ifBlank { "*/*" }).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        a.launch(i) { _, d ->
+            val us = ArrayList<Uri>(); d?.clipData?.let { c -> for (k in 0 until c.itemCount) us += c.getItemAt(k).uri }; d?.data?.let { if (us.isEmpty()) us += it }
+            us.forEach { Files.persist(ctx, it) }
+            cb(id, JSONArray(us.map { Files.info(ctx, it) }))
+        }
+    }
+    @JavascriptInterface fun folders(): String = Files.trees(ctx).toString()
+    @JavascriptInterface fun listFolder(tree: String, id: String) { scope.launch { cb(id, Files.list(ctx, tree)) } }
+    @JavascriptInterface fun openUri(uri: String, mime: String, name: String) = ui { play(Uri.parse(uri), mime, name) }
+    @JavascriptInterface fun shareUri(uri: String, mime: String) = ui {
+        a.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(mime.ifEmpty { "*/*" }).putExtra(Intent.EXTRA_STREAM, Uri.parse(uri)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null))
+    }
+    @JavascriptInterface fun saveUri(uri: String, id: String) { scope.launch { cb(id, JSONObject().put("ok", Files.saveToDownloads(ctx, Uri.parse(uri)))) } }
+    @JavascriptInterface fun deleteUri(uri: String): Boolean = Files.delete(ctx, Uri.parse(uri))
+    /** Move (or copy) picked files into the vault. uris is a JSON array of strings. */
+    @JavascriptInterface fun importToVault(uris: String, move: Boolean, id: String) {
+        if (!vaultOpen) { cb(id, JSONObject().put("ok", 0).put("fail", 0)); return }
+        scope.launch {
+            var ok = 0; var fail = 0; val arr = runCatching { JSONArray(uris) }.getOrDefault(JSONArray())
+            for (k in 0 until arr.length()) {
+                val u = Uri.parse(arr.getString(k))
+                val name = Files.info(ctx, u).optString("name").ifBlank { "file_${System.currentTimeMillis()}" }
+                if (runCatching { Vault.hide(ctx, u, name) }.isSuccess) { ok++; if (move) Files.delete(ctx, u) } else fail++
+                a.js("FG.onImport", "$k,${arr.length()}")
+            }
+            cb(id, JSONObject().put("ok", ok).put("fail", fail))
+        }
+    }
+    @JavascriptInterface fun bridgeVersion() = 2
+
     // ------------------------------------------------ vault (the PIN never leaves the phone)
     @JavascriptInterface fun vaultState(): String = JSONObject().put("hasPin", Vault.hasPin(ctx)).put("open", vaultOpen).put("email", Vault.email(ctx))
         .put("reset", resetAllowed).put("count", Vault.files(ctx).size).toString()
