@@ -124,7 +124,7 @@ object Dl {
         val r = DownloadManager.Request(Uri.parse(c.url))
             .setTitle(name)
             .setDescription("Kurdfast")
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
             .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "FastGet/$name")
             .addRequestHeader("User-Agent", UA)
             .setAllowedOverMetered(!wifiOnly(ctx))

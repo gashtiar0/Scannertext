@@ -42,8 +42,14 @@ object Posts {
 /** Plays the sound the owner chose (stops on «تێگەیشتم» or after 40 s). Plays as an alarm. */
 object Sounds {
     private var player: MediaPlayer? = null
-    fun play(ctx: Context, sound: String) {
-        stop(); if (sound.isEmpty()) return
+    private var lastKey = ""; private var lastAt = 0L
+    /** key = the post id: the same post never rings twice (site + background listener both ask). */
+    @Synchronized fun play(ctx: Context, sound: String, key: String = "") {
+        if (sound.isEmpty()) return
+        val now = System.currentTimeMillis()
+        if (key.isNotEmpty() && key == lastKey && now - lastAt < 120_000) return
+        lastKey = key; lastAt = now
+        stop()
         Thread {
             runCatching {
                 val own = Posts.ownSound(ctx)
@@ -108,8 +114,14 @@ class ListenerService : Service() {
                         when (o.optString("k")) {
                             "sound" -> saveSound(ev, o)
                             "post" -> {
+                                // only brand-new posts ring, and each post only once — never old ones again
                                 val age = System.currentTimeMillis() - (o.optString("ts").toLongOrNull() ?: 0)
-                                if (!first || age < 10 * 60_000) show(this, ev.toString(), o.optString("snd"))
+                                val id = ev.optString("id")
+                                val shown = p.getStringSet("shown", emptySet())!!
+                                if (age < 15 * 60_000 && id !in shown) {
+                                    p.edit().putStringSet("shown", (shown.toList().takeLast(200) + id).toSet()).apply()
+                                    show(this, ev.toString(), o.optString("snd"), id)
+                                }
                             }
                         }
                     }
@@ -132,13 +144,13 @@ class ListenerService : Service() {
         fun start(ctx: Context) { if (Posts.live(ctx)) runCatching { ctx.startForegroundService(Intent(ctx, ListenerService::class.java)) } }
         fun stop(ctx: Context) = ctx.stopService(Intent(ctx, ListenerService::class.java))
         /** Wake the screen and open the post full screen right away. */
-        fun show(ctx: Context, ev: String, sound: String) {
+        fun show(ctx: Context, ev: String, sound: String, id: String) {
             runCatching {
                 @Suppress("DEPRECATION")
                 ctx.getSystemService(android.os.PowerManager::class.java)
                     .newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "kf:post").acquire(5000)
             }
-            Sounds.play(ctx, sound)
+            Sounds.play(ctx, sound, id)
             runCatching {
                 ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                     .putExtra("post", ev))

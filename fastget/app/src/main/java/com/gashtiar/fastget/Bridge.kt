@@ -165,7 +165,7 @@ class Bridge(private val a: MainActivity) {
             cb(id, JSONObject().put("ok", ok).put("fail", fail))
         }
     }
-    @JavascriptInterface fun bridgeVersion() = 5
+    @JavascriptInterface fun bridgeVersion() = 7
 
     // ------------------------------------------------ posts: full screen even when the app is closed
     @JavascriptInterface fun isLive(): Boolean = Posts.live(ctx)
@@ -173,6 +173,12 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun canPopUp(): Boolean = android.provider.Settings.canDrawOverlays(a)
     @JavascriptInterface fun askPopUp() = ui { runCatching { a.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + a.packageName))) } }
     @JavascriptInterface fun playSound(kind: String) = Sounds.play(ctx, kind)
+    @JavascriptInterface fun playPostSound(kind: String, id: String) {
+        // a post shown here was also seen by the background listener: mark it, ring once
+        val p = Posts.prefs(ctx); val shown = p.getStringSet("shown", emptySet())!!
+        p.edit().putStringSet("shown", (shown.toList().takeLast(200) + id).toSet()).apply()
+        Sounds.play(ctx, kind, id)
+    }
     @JavascriptInterface fun stopSound() = Sounds.stop()
     @JavascriptInterface fun pendingPost(): String = a.pendingPost.also { a.pendingPost = "" }
 
