@@ -26,10 +26,8 @@ object Dl {
 
     /** Sites whose rules do not allow downloading their videos. */
     private val BLOCKED = listOf("netflix.com", "spotify.com", "shahid.mbc.net", "disneyplus.com")
-    fun blocked(u: String): Boolean {
-        val h = runCatching { Uri.parse(u).host ?: "" }.getOrDefault("").lowercase()
-        return BLOCKED.any { h == it || h.endsWith(".$it") }
-    }
+    /** Nothing is blocked: every site is tried. */
+    @Suppress("UNUSED_PARAMETER") fun blocked(u: String): Boolean = false
 
     private val SOCIAL = listOf("youtube.com", "youtu.be", "facebook.com", "fb.watch", "fb.com", "instagram.com", "tiktok.com",
         "twitter.com", "x.com", "snapchat.com", "vimeo.com", "dailymotion.com", "reddit.com", "threads.net", "pinterest.com",

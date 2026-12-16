@@ -23,7 +23,7 @@ class App : Application() {
 }
 
 /** One video/audio job done by the yt-dlp engine. */
-class Job(val id: String, val url: String, val kind: String) {
+class Job(val id: String, val url: String, val kind: String, val referer: String = "") {
     @Volatile var title = "…"
     @Volatile var progress = 0f
     @Volatile var line = "چاوەڕێیە…"
@@ -42,11 +42,22 @@ object Ytd {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private var appCtx: Context? = null
+    @Volatile private var cookieSet = false
 
     /** Cookies from the in-app browser, so stories and posts you can see while logged in can be downloaded. */
-    private fun withLogin(r: YoutubeDLRequest, url: String) {
+    private fun withLogin(r: YoutubeDLRequest, url: String, referer: String = "") {
         val ctx = appCtx ?: return
         runCatching { r.addOption("--user-agent", android.webkit.WebSettings.getDefaultUserAgent(ctx).replace("; wv", "")) }
+        if (referer.startsWith("http")) {
+            // the page the video was playing on: many sites only hand out the file to their own pages
+            r.addOption("--referer", referer)
+            runCatching { val o = Uri.parse(referer); r.addOption("--add-header", "Origin:${o.scheme}://${o.host}") }
+            cookies(ctx, r, referer)
+        }
+        cookies(ctx, r, url)
+    }
+
+    private fun cookies(ctx: Context, r: YoutubeDLRequest, url: String) {
         val host = runCatching { Uri.parse(url).host ?: "" }.getOrDefault("")
         if (host.isEmpty()) return
         val parts = host.split('.'); val base = if (parts.size >= 2) parts.takeLast(2).joinToString(".") else host
@@ -62,6 +73,8 @@ object Ytd {
         }
         if (!any) return
         val f = File(ctx.cacheDir, "cookies_$base.txt"); f.writeText(lines.toString())
+        if (cookieSet) return       // one cookie file per request (the page's own site wins)
+        cookieSet = true
         r.addOption("--cookies", f.absolutePath)
     }
 
@@ -90,23 +103,23 @@ object Ytd {
         }
     }
 
-    suspend fun info(url: String): Info = withContext(Dispatchers.IO) {
+    suspend fun info(url: String, referer: String = ""): Info = withContext(Dispatchers.IO) {
         waitReady()
-        val rq = YoutubeDLRequest(url); withLogin(rq, url); rq.addOption("--no-playlist")
+        val rq = YoutubeDLRequest(url); cookieSet = false; withLogin(rq, url, referer); rq.addOption("--no-playlist")
         val i = YoutubeDL.getInstance().getInfo(rq)
         Info(i.title ?: "ڤیدیۆ", i.thumbnail ?: "", i.duration)
     }
 
     private suspend fun waitReady() { var n = 0; while (!ready && n++ < 100) delay(200); if (!ready) error("ئامادە نییە") }
 
-    fun start(ctx: Context, url: String, kind: String, title: String): Job {
-        val job = Job(System.currentTimeMillis().toString(), url, kind).also { it.title = title }
+    fun start(ctx: Context, url: String, kind: String, title: String, referer: String = ""): Job {
+        val job = Job(System.currentTimeMillis().toString(), url, kind, referer).also { it.title = title }
         jobs.add(0, job)
         run(ctx.applicationContext, job)
         return job
     }
 
-    fun retry(ctx: Context, j: Job) { jobs.remove(j); start(ctx, j.url, j.kind, j.title) }
+    fun retry(ctx: Context, j: Job) { jobs.remove(j); start(ctx, j.url, j.kind, j.title, j.referer) }
 
     fun cancel(j: Job) { runCatching { YoutubeDL.getInstance().destroyProcessById(j.id) }; jobs.remove(j) }
 
@@ -118,7 +131,7 @@ object Ytd {
             r.addOption("-o", dir.absolutePath + "/%(title).80B.%(ext)s")
             r.addOption("--no-playlist")
             r.addOption("--no-mtime")
-            withLogin(r, job.url)
+            synchronized(this@Ytd) { cookieSet = false; withLogin(r, job.url, job.referer) }
             when (job.kind) {
                 "audio" -> { r.addOption("-x"); r.addOption("--audio-format", "mp3"); r.addOption("--audio-quality", "0") }
                 "480" -> { r.addOption("-f", "bv*[height<=480]+ba/b[height<=480]/best"); r.addOption("--merge-output-format", "mp4") }

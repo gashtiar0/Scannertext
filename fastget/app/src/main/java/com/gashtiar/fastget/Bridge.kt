@@ -165,7 +165,39 @@ class Bridge(private val a: MainActivity) {
             cb(id, JSONObject().put("ok", ok).put("fail", fail))
         }
     }
-    @JavascriptInterface fun bridgeVersion() = 3
+    @JavascriptInterface fun bridgeVersion() = 4
+
+    // ------------------------------------------------ app update, only when the user taps the button (never forced)
+    private var updId = -1L
+    private fun updFile() = java.io.File(a.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS), "update.apk")
+    @JavascriptInterface fun updateApp(url: String): Boolean = runCatching {
+        if (!url.startsWith("https://github.com/gashtiar0/")) return false
+        updFile().delete()
+        updId = a.getSystemService(DownloadManager::class.java).enqueue(DownloadManager.Request(Uri.parse(url))
+            .setTitle("Kurdfast — وەشانی نوێ").setDestinationUri(Uri.fromFile(updFile()))
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE))
+        true
+    }.getOrDefault(false)
+    /** {status: run|done|fail, p: 0..1} */
+    @JavascriptInterface fun updateProgress(): String {
+        if (updId < 0) return "{}"
+        val s = Dl.states(ctx, listOf(updId))[updId] ?: return JSONObject().put("status", "fail").toString()
+        val st = when (s.status) { DownloadManager.STATUS_SUCCESSFUL -> "done"; DownloadManager.STATUS_FAILED -> "fail"; else -> "run" }
+        return JSONObject().put("status", st).put("p", if (s.total > 0) s.done.toDouble() / s.total else 0.0).toString()
+    }
+    /** Opens Android's installer. Returns false when the user must first allow installs from Kurdfast (settings opened). */
+    @JavascriptInterface fun installUpdate(): Boolean {
+        if (android.os.Build.VERSION.SDK_INT >= 26 && !a.packageManager.canRequestPackageInstalls()) {
+            ui { runCatching { a.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.packageName))) } }
+            return false
+        }
+        val f = updFile(); if (!f.exists()) return false
+        ui {
+            val u = androidx.core.content.FileProvider.getUriForFile(a, "com.gashtiar.fastget.files", f)
+            a.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(u, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        }
+        return true
+    }
 
     // ------------------------------------------------ vault (the PIN never leaves the phone)
     @JavascriptInterface fun vaultState(): String = JSONObject().put("hasPin", Vault.hasPin(ctx)).put("open", vaultOpen).put("email", Vault.email(ctx))

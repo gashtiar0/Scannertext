@@ -64,7 +64,7 @@ class BrowserActivity : Activity() {
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun round(c: Int, r: Int) = GradientDrawable().apply { setColor(c); cornerRadius = dp(r).toFloat() }
 
-    private val MEDIA = Regex("""\.(mp4|m4v|webm|mkv|mov|3gp|m3u8|mp3|m4a|aac|ogg|opus|wav|flac)(\?|$)""", RegexOption.IGNORE_CASE)
+    private val MEDIA = Regex("""\.(mp4|m4v|webm|mkv|mov|3gp|m3u8|mpd|mp3|m4a|aac|ogg|opus|wav|flac)(\?|$)""", RegexOption.IGNORE_CASE)
 
     // watches every <video>/<audio> on the page and tells us when one plays
     private val WATCH = """(function(){if(window.__fg)return;window.__fg=1;
@@ -165,17 +165,17 @@ class BrowserActivity : Activity() {
         cardSub = TextView(this).apply { textSize = 13f; setTextColor(Color.parseColor("#E6FFFFFF")); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
         card.addView(cardSub)
         // 1. quality
-        qLabel = small("١. کوالیتی"); card.addView(qLabel)
+        qLabel = small("کوالیتی"); card.addView(qLabel)
         qRow = pills(listOf("best" to "🎬 1080p", "480" to "📱 480p", "audio" to "🎵 MP3")) { chosenQ = it; paint() }
         card.addView(qRow)
         // 2. hide?
-        card.addView(small("٢. شاردنەوە"))
+        card.addView(small("شاردنەوە"))
         hRow = pills(listOf("0" to "📂 نا، ئاسایی", "1" to "🔒 بەڵێ، بیشارەوە")) { chosenHide = it == "1"; paint() }
         card.addView(hRow)
         // 3. download
         val btns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(14), 0, 0); gravity = Gravity.CENTER_VERTICAL }
         yes = TextView(this).apply {
-            text = "⬇  ٣. دابەزێنە"; gravity = Gravity.CENTER; textSize = 17f; setTextColor(RED); typeface = Typeface.DEFAULT_BOLD
+            text = "⬇  دابەزێنە"; gravity = Gravity.CENTER; textSize = 17f; setTextColor(RED); typeface = Typeface.DEFAULT_BOLD
             setPadding(0, dp(14), 0, dp(14)); background = round(Color.WHITE, 16)
         }
         val no = TextView(this).apply {
@@ -272,7 +272,7 @@ class BrowserActivity : Activity() {
         if (key.isEmpty() || key in asked) return
         asked += key
         val name = if (direct) URLUtil.guessFileName(src, null, null) else (web.title ?: page)
-        val plainFile = direct && !Dl.social(pageUrl) && !src.contains(".m3u8", true)
+        val plainFile = direct && !Dl.social(pageUrl) && !isStream(src)
         ask("دایبەزێنم؟", name, video = !plainFile) { q, h -> downloadPage(if (direct) src else null, q, h) }
     }
 
@@ -280,21 +280,24 @@ class BrowserActivity : Activity() {
         hideCard()
         // a plain file (not a stream) goes straight to the download manager; everything else goes through the engine
         val clean = direct?.let { cleanMedia(it) }
-        if (clean != null && !clean.contains(".m3u8", true) && !Dl.social(pageUrl)) { startDirect(clean, hide); return }
+        if (clean != null && !isStream(clean) && !Dl.social(pageUrl)) { startDirect(clean, hide); return }
         val target = pageUrl.ifEmpty { direct ?: return }
         toast("⏳ دۆزینەوەی ڤیدیۆکە…")
         scope.launch {
             val info = runCatching { Ytd.info(target) }.getOrNull()
             // stories and other things the engine can't read: take the file the page itself is playing
-            if (info == null && clean != null && !clean.contains(".m3u8", true)) { startDirect(clean, hide); return@launch }
+            if (info == null && clean != null && !isStream(clean)) { startDirect(clean, hide); return@launch }
             val url = if (info != null) target else direct
             if (url == null) { toast("ڤیدیۆکە نەدۆزرایەوە — ئەگەر ستۆرییە، سەرەتا لێرە چوونەژوورەوە بکە و ستۆرییەکە لێ بدە"); return@launch }
             val title = info?.title ?: web.title ?: "ڤیدیۆ"
-            val job = Ytd.start(applicationContext, url, q, title)
+            // a stream seen on the page (pieces): let the engine join them, with the page as referer
+            val job = Ytd.start(applicationContext, url, q, title, if (info == null) pageUrl else "")
             AutoVault.mark(applicationContext, "j" + job.id, hide)
             toast(if (hide) "⬇ دەستی پێکرد · 🔒 دەشاردرێتەوە" else "⬇ دەستی پێکرد")
         }
     }
+
+    private fun isStream(u: String) = u.contains(".m3u8", true) || u.contains(".mpd", true)
 
     /** Facebook/Instagram players fetch pieces with byte ranges; ask for the whole file instead. */
     private fun cleanMedia(u: String): String = runCatching {
