@@ -74,7 +74,8 @@ class MainActivity : ComponentActivity() {
     }.getOrDefault(true)
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); take(intent)
-        intent.getStringExtra("tab")?.let { t -> js("FG.tab", JSONObject.quote(t)) } if (pendingShared.isNotEmpty()) js("FG.onShared", JSONObject.quote(pendingShared)) }
+        intent.getStringExtra("tab")?.let { t -> js("FG.tab", JSONObject.quote(t)) }
+        if (pendingShared.isNotEmpty()) js("FG.onShared", JSONObject.quote(pendingShared)) }
     override fun onResume() { super.onResume(); if (::web.isInitialized) js("FG.onResume", "") }
 
     private fun take(i: Intent?) {
