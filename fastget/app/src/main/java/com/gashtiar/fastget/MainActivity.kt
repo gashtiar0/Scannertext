@@ -19,6 +19,7 @@ class MainActivity : ComponentActivity() {
 
     lateinit var web: WebView
     var pendingShared: String = ""
+    var pendingPost: String = ""
     private var resultCb: ((Int, Intent?) -> Unit)? = null
     private val launcher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> resultCb?.invoke(r.resultCode, r.data); resultCb = null }
     fun launch(i: Intent, cb: (Int, Intent?) -> Unit) { resultCb = cb; runCatching { launcher.launch(i) }.onFailure { resultCb = null; cb(0, null) } }
@@ -61,6 +62,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         setContentView(web)
+        ListenerService.start(this)
         web.loadUrl(SITE)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -75,10 +77,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); take(intent)
         intent.getStringExtra("tab")?.let { t -> js("FG.tab", JSONObject.quote(t)) }
+        if (pendingPost.isNotEmpty()) { js("FG.onPost", JSONObject.quote(pendingPost)); pendingPost = "" }
         if (pendingShared.isNotEmpty()) js("FG.onShared", JSONObject.quote(pendingShared)) }
     override fun onResume() { super.onResume(); if (::web.isInitialized) js("FG.onResume", "") }
 
     private fun take(i: Intent?) {
+        i?.getStringExtra("post")?.let { pendingPost = it; i.removeExtra("post"); if (android.os.Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) } }
         if (i?.action == Intent.ACTION_SEND) pendingShared = i.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
         i?.getStringExtra("open")?.let { pendingShared = it }
     }
