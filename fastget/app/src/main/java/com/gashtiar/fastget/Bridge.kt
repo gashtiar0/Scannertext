@@ -191,7 +191,7 @@ class Bridge(private val a: MainActivity) {
             if (!m.equals(saved, true)) { cb(id, JSONObject().put("ok", false).put("why", "wrong")); return@launch }
             val km = a.getSystemService(KeyguardManager::class.java)
             @Suppress("DEPRECATION")
-            val ki = if (km?.isKeyguardSecure == true) km.createConfirmDeviceCredentialIntent("داگری خێرا", "قوفڵی مۆبایلەکەت بکەرەوە") else null
+            val ki = if (km?.isKeyguardSecure == true) km.createConfirmDeviceCredentialIntent("Kurdfast", "قوفڵی مۆبایلەکەت بکەرەوە") else null
             if (ki == null) { resetAllowed = true; cb(id, JSONObject().put("ok", true)) }
             else a.launch(ki) { rc, _ ->
                 val ok = rc == Activity.RESULT_OK; if (ok) resetAllowed = true

@@ -125,7 +125,7 @@ object Dl {
         val name = c.name.replace(Regex("""[\\/:*?"<>|]"""), "_").ifBlank { "file" }
         val r = DownloadManager.Request(Uri.parse(c.url))
             .setTitle(name)
-            .setDescription("داگری خێرا")
+            .setDescription("Kurdfast")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "FastGet/$name")
             .addRequestHeader("User-Agent", UA)

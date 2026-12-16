@@ -54,9 +54,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: fastget-v1.0.${{ github.run_number }}
-          name: داگری خێرا v1.0.${{ github.run_number }}
+          name: Kurdfast v1.0.${{ github.run_number }}
           body: |
-            ⚡ داگری خێرا: داگرتنی فایل، ڤیدیۆ و دەنگ — بێ ڕیکلام، بێبەرامبەر.
+            🇹🇯 Kurdfast — داگری خێرا: داگرتنی فایل، ڤیدیۆ و دەنگ — بێ ڕیکلام، بێبەرامبەر.
             📱 `FastGet.apk` دابگرە و دایبمەزرێنە (Android 8.0 یان نوێتر).
           files: fastget/FastGet.apk
           make_latest: true
