@@ -33,6 +33,7 @@ jobs:
           KEY="$(cat ../tools/dubra_pubkey.txt)"
           python3 ../tools/dubra_posts.py  dubra-0117a396cb820305d907b2d9 "$KEY" || true
           python3 ../tools/dubra_config.py dubra-0117a396cb820305d907b2d9 "$KEY" || true
+          python3 ../tools/dubra_chat.py   dubra-0117a396cb820305d907b2d9 || true
           python3 ../tools/dubra_logo.py   dubra-0117a396cb820305d907b2d9 "$KEY" || true
           [ -f posts.json ] || echo '{"posts":[],"deleted":[]}' > posts.json
       - name: Publish
