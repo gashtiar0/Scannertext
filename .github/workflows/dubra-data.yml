@@ -1,0 +1,43 @@
+name: Dubra shop data (posts, settings, logo)
+
+on:
+  schedule:
+    - cron: '3,13,23,33,43,53 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/dubra_*'
+      - '.github/workflows/dubra-data.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dubra-data
+  cancel-in-progress: false
+
+jobs:
+  keep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the data branch
+        run: |
+          git clone -q --depth 1 -b dubra-data "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" pub \
+            || (mkdir pub && cd pub && git init -q -b dubra-data)
+      - name: Keep posts, settings and logo
+        run: |
+          pip install -q cryptography
+          cd pub
+          KEY="$(cat ../tools/dubra_pubkey.txt)"
+          python3 ../tools/dubra_posts.py  dubra-0117a396cb820305d907b2d9 "$KEY" || true
+          python3 ../tools/dubra_config.py dubra-0117a396cb820305d907b2d9 "$KEY" || true
+          python3 ../tools/dubra_logo.py   dubra-0117a396cb820305d907b2d9 "$KEY" || true
+          [ -f posts.json ] || echo '{"posts":[],"deleted":[]}' > posts.json
+      - name: Publish
+        run: |
+          cd pub
+          git add -A
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "data $(date -u +%FT%TZ)" || exit 0
+          git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:dubra-data

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <group>
+        <clip-path android:pathData="M11,0H37A11,11 0 0,1 48,11V37A11,11 0 0,1 37,48H11A11,11 0 0,1 0,37V11A11,11 0 0,1 11,0Z"/>
+        <path android:fillColor="#0B1430" android:pathData="M0,0H48V48H0Z"/>
+        <path android:fillColor="#1E3A8A" android:pathData="M0,30C12,22 30,40 48,26V48H0Z"/>
+        <!-- two phones side by side: the two brothers -->
+        <path android:fillColor="#D4AF37" android:pathData="M10,11H21A2,2 0 0,1 23,13V35A2,2 0 0,1 21,37H10A2,2 0 0,1 8,35V13A2,2 0 0,1 10,11Z"/>
+        <path android:fillColor="#0B1430" android:pathData="M10.5,14H20.5V32H10.5Z"/>
+        <path android:fillColor="#F3D77A" android:pathData="M27,11H38A2,2 0 0,1 40,13V35A2,2 0 0,1 38,37H27A2,2 0 0,1 25,35V13A2,2 0 0,1 27,11Z"/>
+        <path android:fillColor="#0B1430" android:pathData="M27.5,14H37.5V32H27.5Z"/>
+        <path android:fillColor="#D4AF37" android:pathData="M15.5,33.3A1.2,1.2 0 1,1 15.49,33.3Z M32.5,33.3A1.2,1.2 0 1,1 32.49,33.3Z"/>
+    </group>
+</vector>
