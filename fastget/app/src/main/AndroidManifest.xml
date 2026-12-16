@@ -30,6 +30,10 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".BrowserActivity" android:exported="false" android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"
+            android:windowSoftInputMode="adjustResize" />
+
         <activity android:name=".PlayerActivity" android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"
             android:theme="@style/PlayerTheme" />

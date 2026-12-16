@@ -8,7 +8,6 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.core.content.FileProvider
 import java.io.File
 import java.security.MessageDigest
@@ -16,7 +15,7 @@ import java.security.SecureRandom
 
 /** Private, password-protected folder inside the app. Files here are invisible to the gallery and other apps. */
 object Vault {
-    val changed = mutableIntStateOf(0)
+    @Volatile var changed = 0
     private fun p(ctx: Context) = ctx.getSharedPreferences("vault", Context.MODE_PRIVATE)
     fun dir(ctx: Context) = File(ctx.filesDir, "vault").apply { mkdirs() }
 
@@ -56,7 +55,7 @@ object Vault {
         var out = File(dir(ctx), name); var n = 1
         while (out.exists()) { out = File(dir(ctx), "${n++}_$name") }
         ctx.contentResolver.openInputStream(u)!!.use { i -> out.outputStream().use { i.copyTo(it) } }
-        changed.intValue++
+        changed++
     }
 
     /** Move a file back to Download/FastGet. */
@@ -72,11 +71,11 @@ object Vault {
             val out = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "FastGet/${f.name}")
             out.parentFile?.mkdirs(); f.copyTo(out, true)
         }
-        f.delete(); changed.intValue++
+        f.delete(); changed++
     }
 
-    fun delete(f: File) { f.delete(); changed.intValue++ }
+    fun delete(f: File) { f.delete(); changed++ }
 
     fun quality(ctx: Context) = ctx.getSharedPreferences("dl", Context.MODE_PRIVATE).getString("quality", "ask") ?: "ask"
-    fun setQuality(ctx: Context, q: String) { ctx.getSharedPreferences("dl", Context.MODE_PRIVATE).edit().putString("quality", q).apply(); changed.intValue++ }
+    fun setQuality(ctx: Context, q: String) { ctx.getSharedPreferences("dl", Context.MODE_PRIVATE).edit().putString("quality", q).apply(); changed++ }
 }

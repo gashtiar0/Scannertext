@@ -6,7 +6,6 @@ import android.net.Uri
 import android.os.Environment
 import android.webkit.MimeTypeMap
 import android.webkit.URLUtil
-import androidx.compose.runtime.mutableIntStateOf
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -23,7 +22,7 @@ data class State(val status: Int, val done: Long, val total: Long, val mime: Str
 
 object Dl {
     private const val UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36"
-    val changed = mutableIntStateOf(0)
+    @Volatile var changed = 0
 
     /** Sites whose rules do not allow downloading their videos. */
     private val BLOCKED = listOf("netflix.com", "spotify.com", "shahid.mbc.net", "disneyplus.com")
@@ -38,6 +37,14 @@ object Dl {
     fun social(u: String): Boolean {
         val h = runCatching { Uri.parse(u).host ?: "" }.getOrDefault("").lowercase()
         return SOCIAL.any { h == it || h.endsWith(".$it") }
+    }
+
+    /** Does this address look like a single video/post page worth offering? */
+    fun looksLikeVideo(u: String): Boolean {
+        if (!social(u)) return false
+        val l = u.lowercase().substringBefore('#')
+        return listOf("/reel", "/videos/", "/video/", "/watch?", "/shorts/", "/p/", "/tv/", "/status/", "fb.watch/", "youtu.be/",
+            "/stories/", "/share/v/", "/share/r/", "/clip", "/comments/", "vimeo.com/", "dailymotion.com/video", "soundcloud.com/").any { l.contains(it) }
     }
 
     fun normalize(raw: String): String {
@@ -101,7 +108,7 @@ object Dl {
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("fastget", Context.MODE_PRIVATE)
     fun wifiOnly(ctx: Context) = prefs(ctx).getBoolean("wifi", false)
-    fun setWifiOnly(ctx: Context, v: Boolean) { prefs(ctx).edit().putBoolean("wifi", v).apply(); changed.intValue++ }
+    fun setWifiOnly(ctx: Context, v: Boolean) { prefs(ctx).edit().putBoolean("wifi", v).apply(); changed++ }
 
     fun items(ctx: Context): List<Item> {
         val a = runCatching { JSONArray(prefs(ctx).getString("items", "[]")) }.getOrDefault(JSONArray())
@@ -110,7 +117,7 @@ object Dl {
 
     private fun save(ctx: Context, list: List<Item>) {
         val a = JSONArray(); list.take(300).forEach { a.put(JSONObject().put("id", it.id).put("t", it.title).put("u", it.url).put("time", it.time)) }
-        prefs(ctx).edit().putString("items", a.toString()).apply(); changed.intValue++
+        prefs(ctx).edit().putString("items", a.toString()).apply(); changed++
     }
 
     fun start(ctx: Context, c: Candidate): Long {

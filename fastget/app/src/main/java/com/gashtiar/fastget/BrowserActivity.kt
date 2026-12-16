@@ -1,0 +1,222 @@
+package com.gashtiar.fastget
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.animation.OvershootInterpolator
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.webkit.*
+import android.widget.*
+import kotlinx.coroutines.*
+
+/** In-app browser for any website. Whenever a video or audio shows up on a page, it asks: download it? */
+class BrowserActivity : Activity() {
+    private lateinit var web: WebView
+    private lateinit var bar: EditText
+    private lateinit var prog: ProgressBar
+    private lateinit var backBtn: TextView
+    private lateinit var fwdBtn: TextView
+    private lateinit var card: LinearLayout
+    private lateinit var cardSub: TextView
+    private lateinit var yes: TextView
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val asked = HashSet<String>()     // what we already asked about on this page
+    private var media: String? = null         // a direct media address found on the page
+    private var pageUrl = ""
+
+    private val RED = Color.parseColor("#E8344E"); private val BG = Color.parseColor("#0E0F14")
+    private val CARD = Color.parseColor("#181A22"); private val CARD2 = Color.parseColor("#22252F"); private val MUTED = Color.parseColor("#9297A8")
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun round(c: Int, r: Int) = GradientDrawable().apply { setColor(c); cornerRadius = dp(r).toFloat() }
+
+    private val MEDIA = Regex("""\.(mp4|m4v|webm|mkv|mov|3gp|m3u8|mp3|m4a|aac|ogg|opus|wav|flac)(\?|$)""", RegexOption.IGNORE_CASE)
+
+    // watches every <video>/<audio> on the page and tells us when one plays
+    private val WATCH = """(function(){if(window.__fg)return;window.__fg=1;
+      function rep(m){try{var s=m.currentSrc||m.src||'';if(!s){var x=m.querySelector('source');if(x)s=x.src}FGB.found(s,location.href)}catch(e){}}
+      document.addEventListener('play',function(e){var t=e.target;if(t&&(t.tagName=='VIDEO'||t.tagName=='AUDIO'))rep(t)},true);
+      function scan(){var v=document.querySelectorAll('video,audio');for(var i=0;i<v.length;i++){if(!v[i].__fg){v[i].__fg=1;if(v[i].tagName=='VIDEO'&&(v[i].currentSrc||v[i].src||v[i].querySelector('source')))rep(v[i])}}}
+      scan();setInterval(scan,2000)})()"""
+
+    inner class Hook {
+        @JavascriptInterface fun found(src: String, page: String) = runOnUiThread { offer(src, page) }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        window.statusBarColor = CARD; window.navigationBarColor = BG
+        val root = FrameLayout(this).apply { setBackgroundColor(BG) }
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(col, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+
+        // ---------- top bar
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setBackgroundColor(CARD); setPadding(dp(4), dp(6), dp(4), dp(6)); layoutDirection = View.LAYOUT_DIRECTION_LTR }
+        fun icon(t: String, f: () -> Unit) = TextView(this).apply {
+            text = t; textSize = 20f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(dp(10), dp(6), dp(10), dp(6)); setOnClickListener { f() }
+        }
+        backBtn = icon("‹") { if (web.canGoBack()) web.goBack() }.apply { textSize = 30f }
+        fwdBtn = icon("›") { if (web.canGoForward()) web.goForward() }.apply { textSize = 30f }
+        bar = EditText(this).apply {
+            setSingleLine(); textSize = 14f; setTextColor(Color.WHITE); setHintTextColor(MUTED); hint = "گەڕان یان ناونیشان"
+            background = round(CARD2, 14); setPadding(dp(12), dp(8), dp(12), dp(8)); imeOptions = EditorInfo.IME_ACTION_GO; selectAll()
+            setSelectAllOnFocus(true)
+            setOnEditorActionListener { v, _, _ -> go(v.text.toString()); true }
+        }
+        top.addView(icon("⌂") { finish() }.apply { setTextColor(RED) })
+        top.addView(backBtn); top.addView(fwdBtn)
+        top.addView(bar, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = dp(4); marginEnd = dp(4) })
+        top.addView(icon("⟳") { web.reload() })
+        col.addView(top)
+        prog = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100; progressTintList = android.content.res.ColorStateList.valueOf(RED); progressBackgroundTintList = android.content.res.ColorStateList.valueOf(BG)
+        }
+        col.addView(prog, LinearLayout.LayoutParams(MATCH_PARENT, dp(3)))
+
+        // ---------- the page
+        web = WebView(this).apply {
+            settings.javaScriptEnabled = true; settings.domStorageEnabled = true; settings.databaseEnabled = true
+            settings.mediaPlaybackRequiresUserGesture = true; settings.loadWithOverviewMode = true; settings.useWideViewPort = true
+            settings.setSupportZoom(true); settings.builtInZoomControls = true; settings.displayZoomControls = false
+            settings.userAgentString = settings.userAgentString.replace("; wv", "")
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+            addJavascriptInterface(Hook(), "FGB")
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
+                    val s = r.url.scheme.orEmpty()
+                    if (s == "http" || s == "https") return false
+                    if (s == "intent") return true
+                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, r.url)) }; return true
+                }
+                override fun onPageStarted(v: WebView, url: String, f: Bitmap?) { changed(url) }
+                override fun doUpdateVisitedHistory(v: WebView, url: String, reload: Boolean) { changed(url) }
+                override fun onPageFinished(v: WebView, url: String) { v.evaluateJavascript(WATCH, null); History.add(applicationContext, url, v.title ?: url) }
+                override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
+                    val u = r.url.toString()
+                    if (MEDIA.containsMatchIn(u) && !u.contains(".ts?") ) runOnUiThread { offer(u, pageUrl) }
+                    return null
+                }
+            }
+            webChromeClient = object : WebChromeClient() {
+                override fun onProgressChanged(v: WebView, p: Int) { prog.progress = p; prog.visibility = if (p in 1..99) View.VISIBLE else View.INVISIBLE }
+                override fun onReceivedTitle(v: WebView, t: String?) { }
+            }
+            setDownloadListener { url, _, cd, mime, len ->
+                val c = Candidate(url, URLUtil.guessFileName(url, cd, mime), mime ?: "", len)
+                ask("دایبەزێنم؟", c.name) { Dl.start(applicationContext, c); toast("⬇ دەستی پێکرد") }
+            }
+        }
+        col.addView(web, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+
+        // ---------- "download?" card
+        card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(16), dp(18), dp(16)); elevation = dp(12).toFloat()
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(RED, Color.parseColor("#8B1E3F"))).apply { cornerRadius = dp(24).toFloat() }
+            visibility = View.GONE; layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        card.addView(TextView(this).apply { text = "⬇  دایبەزێنم؟"; textSize = 19f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
+        cardSub = TextView(this).apply { textSize = 13f; setTextColor(Color.parseColor("#E6FFFFFF")); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+        card.addView(cardSub)
+        val btns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(12), 0, 0) }
+        val no = TextView(this).apply {
+            text = "نەخێر"; gravity = Gravity.CENTER; textSize = 15f; setTextColor(Color.WHITE); setPadding(0, dp(12), 0, dp(12))
+            background = GradientDrawable().apply { setStroke(dp(1), Color.WHITE); cornerRadius = dp(14).toFloat() }
+            setOnClickListener { hideCard() }
+        }
+        yes = TextView(this).apply {
+            text = "بەڵێ، دابەزێنە"; gravity = Gravity.CENTER; textSize = 15f; setTextColor(RED); typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, dp(12), 0, dp(12)); background = round(Color.WHITE, 14)
+        }
+        btns.addView(yes, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginEnd = dp(10) })
+        btns.addView(no, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        card.addView(btns)
+        root.addView(card, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM).apply { setMargins(dp(12), 0, dp(12), dp(14)) })
+
+        // ---------- always-there download button
+        val fab = TextView(this).apply {
+            text = "⬇"; textSize = 22f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; elevation = dp(8).toFloat()
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(RED) }
+            setOnClickListener { downloadPage(media) }
+        }
+        root.addView(fab, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.BOTTOM or Gravity.START).apply { setMargins(dp(18), 0, dp(18), dp(22)) })
+        card.bringToFront()
+
+        setContentView(root)
+        go(intent?.dataString ?: "https://www.google.com/")
+    }
+
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); i.dataString?.let { go(it) } }
+    override fun onBackPressed() { if (card.visibility == View.VISIBLE) hideCard() else if (web.canGoBack()) web.goBack() else super.onBackPressed() }
+    override fun onDestroy() { scope.cancel(); web.destroy(); super.onDestroy() }
+
+    private fun go(raw: String) {
+        val t = raw.trim(); if (t.isEmpty()) return
+        val u = if (t.startsWith("http")) t else if (t.contains('.') && !t.contains(' ')) "https://$t" else "https://www.google.com/search?q=" + java.net.URLEncoder.encode(t, "UTF-8")
+        web.loadUrl(u); bar.clearFocus()
+        (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(bar.windowToken, 0)
+    }
+
+    private fun changed(url: String) {
+        if (url != pageUrl) { pageUrl = url; media = null; asked.clear() }
+        if (!bar.hasFocus()) bar.setText(url.removePrefix("https://").removePrefix("www."))
+        backBtn.alpha = if (web.canGoBack()) 1f else 0.3f; fwdBtn.alpha = if (web.canGoForward()) 1f else 0.3f
+        if (Dl.looksLikeVideo(url)) offer("", url)
+    }
+
+    /** A video or audio appeared somewhere on the page: ask once. */
+    private fun offer(src: String, page: String) {
+        val direct = src.startsWith("http") && !src.startsWith("blob:")
+        if (direct) media = src
+        val key = if (direct) src.substringBefore('?') else page
+        if (key.isEmpty() || key in asked) return
+        asked += key
+        val name = if (direct) URLUtil.guessFileName(src, null, null) else (web.title ?: page)
+        ask("دایبەزێنم؟", name) { downloadPage(if (direct) src else null) }
+    }
+
+    private fun downloadPage(direct: String?) {
+        hideCard()
+        // a plain file (not a stream) goes straight to the download manager; everything else goes through the engine
+        if (direct != null && !direct.contains(".m3u8", true) && !Dl.social(pageUrl)) {
+            val c = Candidate(direct, URLUtil.guessFileName(direct, null, null), "", -1)
+            Dl.start(applicationContext, c); toast("⬇ دەستی پێکرد"); return
+        }
+        val target = pageUrl.ifEmpty { direct ?: return }
+        toast("⏳ دۆزینەوەی ڤیدیۆکە…")
+        scope.launch {
+            val info = runCatching { Ytd.info(target) }.getOrNull()
+            val url = if (info != null) target else direct
+            if (url == null) { toast("ڤیدیۆکە نەدۆزرایەوە لەم پەڕەیەدا"); return@launch }
+            val title = info?.title ?: web.title ?: "ڤیدیۆ"
+            val q = Vault.quality(applicationContext)
+            if (q != "ask") { Ytd.start(applicationContext, url, q, title); toast("⬇ دەستی پێکرد"); return@launch }
+            val keys = arrayOf("best", "480", "audio")
+            AlertDialog.Builder(this@BrowserActivity, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(title)
+                .setItems(arrayOf("🎬 باشترین کوالیتی (تا 1080p)", "📱 480p (بچووک)", "🎵 تەنها دەنگ — MP3")) { _, w ->
+                    Ytd.start(applicationContext, url, keys[w], title); toast("⬇ دەستی پێکرد")
+                }.setNegativeButton("داخستن", null).show()
+        }
+    }
+
+    private fun ask(title: String, sub: String, onYes: () -> Unit) {
+        cardSub.text = sub
+        yes.setOnClickListener { hideCard(); onYes() }
+        if (card.visibility != View.VISIBLE) {
+            card.visibility = View.VISIBLE; card.translationY = dp(220).toFloat(); card.alpha = 0f
+            card.animate().translationY(0f).alpha(1f).setDuration(420).setInterpolator(OvershootInterpolator(1.1f)).start()
+        }
+    }
+    private fun hideCard() { card.animate().translationY(dp(220).toFloat()).alpha(0f).setDuration(220).withEndAction { card.visibility = View.GONE }.start() }
+    private fun toast(m: String) = runOnUiThread { Toast.makeText(this, m, Toast.LENGTH_SHORT).show() }
+}

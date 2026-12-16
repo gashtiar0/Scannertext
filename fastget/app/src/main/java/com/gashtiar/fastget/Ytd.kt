@@ -8,8 +8,6 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.webkit.MimeTypeMap
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.FileProvider
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
@@ -26,10 +24,10 @@ class App : Application() {
 
 /** One video/audio job done by the yt-dlp engine. */
 class Job(val id: String, val url: String, val kind: String) {
-    val title = mutableStateOf("…")
-    val progress = mutableStateOf(0f)
-    val line = mutableStateOf("چاوەڕێیە…")
-    val status = mutableStateOf(0) // 0 running, 1 done, 2 failed
+    @Volatile var title = "…"
+    @Volatile var progress = 0f
+    @Volatile var line = "چاوەڕێیە…"
+    @Volatile var status = 0 // 0 running, 1 done, 2 failed
     var size: Long = 0
     var uri: Uri? = null
     var mime: String = ""
@@ -38,9 +36,9 @@ class Job(val id: String, val url: String, val kind: String) {
 data class Info(val title: String, val thumb: String, val duration: Int)
 
 object Ytd {
-    val ready = mutableStateOf(false)
-    val engine = mutableStateOf("")
-    val jobs = mutableStateListOf<Job>()
+    @Volatile var ready = false
+    @Volatile var engine = ""
+    val jobs = java.util.concurrent.CopyOnWriteArrayList<Job>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun boot(app: Application) {
@@ -48,13 +46,13 @@ object Ytd {
             runCatching {
                 YoutubeDL.getInstance().init(app)
                 FFmpeg.getInstance().init(app)
-                ready.value = true
-                engine.value = YoutubeDL.getInstance().version(app) ?: ""
-            }.onFailure { engine.value = "هەڵە: ${it.message}" }
+                ready = true
+                engine = YoutubeDL.getInstance().version(app) ?: ""
+            }.onFailure { engine = "هەڵە: ${it.message}" }
             // keep the extractor fresh so Facebook / Instagram / TikTok keep working (this updates only the engine, never the app)
             runCatching {
                 YoutubeDL.getInstance().updateYoutubeDL(app, YoutubeDL.UpdateChannel.STABLE)
-                engine.value = YoutubeDL.getInstance().version(app) ?: engine.value
+                engine = YoutubeDL.getInstance().version(app) ?: engine
             }
         }
     }
@@ -63,7 +61,7 @@ object Ytd {
         runCatching {
             waitReady()
             YoutubeDL.getInstance().updateYoutubeDL(ctx.applicationContext, YoutubeDL.UpdateChannel.STABLE)
-            engine.value = YoutubeDL.getInstance().version(ctx.applicationContext) ?: engine.value
+            engine = YoutubeDL.getInstance().version(ctx.applicationContext) ?: engine
         }
     }
 
@@ -73,15 +71,15 @@ object Ytd {
         Info(i.title ?: "ڤیدیۆ", i.thumbnail ?: "", i.duration)
     }
 
-    private suspend fun waitReady() { var n = 0; while (!ready.value && n++ < 100) delay(200); if (!ready.value) error("ئامادە نییە") }
+    private suspend fun waitReady() { var n = 0; while (!ready && n++ < 100) delay(200); if (!ready) error("ئامادە نییە") }
 
     fun start(ctx: Context, url: String, kind: String, title: String) {
-        val job = Job(System.currentTimeMillis().toString(), url, kind).also { it.title.value = title }
+        val job = Job(System.currentTimeMillis().toString(), url, kind).also { it.title = title }
         jobs.add(0, job)
         run(ctx.applicationContext, job)
     }
 
-    fun retry(ctx: Context, j: Job) { jobs.remove(j); start(ctx, j.url, j.kind, j.title.value) }
+    fun retry(ctx: Context, j: Job) { jobs.remove(j); start(ctx, j.url, j.kind, j.title) }
 
     fun cancel(j: Job) { runCatching { YoutubeDL.getInstance().destroyProcessById(j.id) }; jobs.remove(j) }
 
@@ -99,18 +97,18 @@ object Ytd {
                 else -> { r.addOption("-f", "bv*[height<=1080]+ba/b"); r.addOption("--merge-output-format", "mp4") }
             }
             YoutubeDL.getInstance().execute(r, job.id) { p, eta, _ ->
-                job.progress.value = (p / 100f).coerceIn(0f, 1f)
-                job.line.value = if (p > 0) "${p.toInt()}% · ${if (eta > 0) "${eta}چ ماوە" else "…"}" else "ئامادەکردن…"
+                job.progress = (p / 100f).coerceIn(0f, 1f)
+                job.line = if (p > 0) "${p.toInt()}% · ${if (eta > 0) "${eta}چ ماوە" else "…"}" else "ئامادەکردن…"
             }
             val f = dir.listFiles()?.filter { it.isFile && !it.name.endsWith(".part") }?.maxByOrNull { it.length() } ?: error("فایل دروست نەبوو")
             publish(ctx, job, f)
             dir.deleteRecursively()
-            job.progress.value = 1f; job.status.value = 1; job.line.value = "✓ تەواو · ${Dl.sizeText(job.size)}"
+            job.progress = 1f; job.status = 1; job.line = "✓ تەواو · ${Dl.sizeText(job.size)}"
         } catch (e: Throwable) {
             if (!jobs.contains(job)) return@launch
-            job.status.value = 2
+            job.status = 2
             val m = (e.message ?: "").lines().lastOrNull { it.contains("ERROR") } ?: e.message ?: "هەڵە"
-            job.line.value = "❌ " + when {
+            job.line = "❌ " + when {
                 m.contains("login", true) || m.contains("private", true) -> "ئەم ڤیدیۆیە تایبەتە یان پێویستی بە چوونەژوورەوە هەیە"
                 m.contains("Unsupported URL", true) -> "ئەم لینکە پشتگیری ناکرێت"
                 else -> m.take(160)

@@ -1,0 +1,171 @@
+package com.gashtiar.fastget
+
+import android.accounts.AccountManager
+import android.app.Activity
+import android.app.DownloadManager
+import android.app.KeyguardManager
+import android.content.ClipboardManager
+import android.content.Intent
+import android.net.Uri
+import android.webkit.JavascriptInterface
+import android.widget.Toast
+import kotlinx.coroutines.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/** Everything the web page can ask the phone to do. All results are JSON strings. */
+class Bridge(private val a: MainActivity) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val ctx get() = a.applicationContext
+    private var vaultOpen = false
+    private var resetAllowed = false
+
+    private fun cb(id: String, o: Any) = a.js("FG._cb", JSONObject.quote(id) + "," + o.toString())
+    private fun ui(f: () -> Unit) = a.runOnUiThread(f)
+
+    @JavascriptInterface fun isApp() = true
+    @JavascriptInterface fun appVersion(): String = runCatching { a.packageManager.getPackageInfo(a.packageName, 0).versionName }.getOrNull() ?: ""
+    @JavascriptInterface fun toast(m: String) = ui { Toast.makeText(a, m, Toast.LENGTH_SHORT).show() }
+    @JavascriptInterface fun sharedText(): String = a.pendingShared.also { a.pendingShared = "" }
+    @JavascriptInterface fun clipboard(): String = runCatching {
+        val cm = a.getSystemService(ClipboardManager::class.java)
+        cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(a)?.toString().orEmpty()
+    }.getOrDefault("")
+
+    // ------------------------------------------------ find what a link holds
+    @JavascriptInterface fun resolve(raw: String, id: String) {
+        scope.launch {
+            val u = Dl.normalize(raw)
+            val out = JSONObject().put("url", u)
+            try {
+                if (Dl.blocked(u)) { cb(id, out.put("error", "drm")); return@launch }
+                suspend fun engine(): Boolean = runCatching {
+                    val i = Ytd.info(u); out.put("type", "video").put("title", i.title).put("thumb", i.thumb).put("duration", i.duration); true
+                }.getOrDefault(false)
+                if (Dl.social(u)) { if (!engine()) out.put("error", "notfound") }
+                else {
+                    val r = runCatching { Dl.resolve(u) }.getOrDefault(emptyList())
+                    if (r.isNotEmpty() && !r.all { it.mime.contains("html") }) {
+                        out.put("type", "files").put("files", JSONArray(r.map { JSONObject().put("url", it.url).put("name", it.name).put("mime", it.mime).put("size", it.size) }))
+                    } else if (!engine()) out.put("error", "nothing")
+                }
+            } catch (e: Throwable) { out.put("error", e.message ?: "error") }
+            cb(id, out)
+        }
+    }
+
+    @JavascriptInterface fun startVideo(url: String, kind: String, title: String) { Ytd.start(ctx, url, kind, title) }
+    @JavascriptInterface fun startFile(url: String, name: String, mime: String, size: String): Boolean =
+        runCatching { Dl.start(ctx, Candidate(url, name, mime, size.toLongOrNull() ?: -1)); true }.getOrDefault(false)
+
+    // ------------------------------------------------ downloads list
+    @JavascriptInterface fun list(): String {
+        val arr = JSONArray()
+        Ytd.jobs.forEach { j ->
+            arr.put(JSONObject().put("key", "j" + j.id).put("title", j.title).put("kind", j.kind).put("status", listOf("run", "done", "fail")[j.status])
+                .put("progress", j.progress.toDouble()).put("line", j.line).put("size", j.size).put("mime", j.mime))
+        }
+        val items = Dl.items(ctx); val st = Dl.states(ctx, items.map { it.id })
+        items.forEach { it ->
+            val s = st[it.id]
+            val status = when (s?.status) {
+                DownloadManager.STATUS_SUCCESSFUL -> "done"; DownloadManager.STATUS_RUNNING, DownloadManager.STATUS_PENDING -> "run"
+                DownloadManager.STATUS_PAUSED -> "paused"; DownloadManager.STATUS_FAILED -> "fail"; else -> "gone"
+            }
+            arr.put(JSONObject().put("key", "d" + it.id).put("title", it.title).put("kind", "file").put("status", status)
+                .put("progress", if ((s?.total ?: 0) > 0) s!!.done.toDouble() / s.total else 0.0).put("done", s?.done ?: 0).put("size", s?.total ?: 0)
+                .put("mime", s?.mime ?: "").put("time", it.time))
+        }
+        return arr.toString()
+    }
+
+    private fun job(key: String) = Ytd.jobs.firstOrNull { "j" + it.id == key }
+    private fun item(key: String) = Dl.items(ctx).firstOrNull { "d" + it.id == key }
+    private fun uriOf(key: String): Pair<Uri, String>? {
+        job(key)?.let { j -> return j.uri?.let { it to j.mime } }
+        item(key)?.let { i -> val s = Dl.states(ctx, listOf(i.id))[i.id]; return Dl.uri(ctx, i.id)?.let { it to (s?.mime ?: "") } }
+        return null
+    }
+
+    @JavascriptInterface fun open(key: String) = ui {
+        val (u, m) = uriOf(key) ?: return@ui
+        val title = job(key)?.title ?: item(key)?.title ?: ""
+        play(u, m, title)
+    }
+    private fun play(u: Uri, m: String, title: String) {
+        val media = m.startsWith("video") || m.startsWith("audio") || Regex("""\.(mp4|webm|mkv|mov|m4a|mp3|aac|ogg|opus|wav|flac|3gp)$""", RegexOption.IGNORE_CASE).containsMatchIn(title)
+        if (media) a.startActivity(Intent(a, PlayerActivity::class.java).setData(u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        else runCatching { a.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(u, m.ifEmpty { "*/*" }).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
+            .onFailure { Toast.makeText(a, "هیچ ئەپێک ئەم فایلە ناکاتەوە", Toast.LENGTH_SHORT).show() }
+    }
+    @JavascriptInterface fun share(key: String) = ui {
+        val (u, m) = uriOf(key) ?: return@ui
+        a.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(m.ifEmpty { "*/*" }).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null))
+    }
+    @JavascriptInterface fun remove(key: String) { job(key)?.let { Ytd.cancel(it) }; item(key)?.let { Dl.remove(ctx, it.id) } }
+    @JavascriptInterface fun retry(key: String) { job(key)?.let { Ytd.retry(ctx, it) }; item(key)?.let { Dl.retry(ctx, it) } }
+    @JavascriptInterface fun hide(key: String): Boolean = runCatching {
+        job(key)?.let { j -> val u = j.uri!!; Vault.hide(ctx, u, j.title); runCatching { ctx.contentResolver.delete(u, null, null) }; Ytd.cancel(j); return true }
+        item(key)?.let { i -> Vault.hide(ctx, Dl.uri(ctx, i.id)!!, i.title); Dl.remove(ctx, i.id); return true }
+        false
+    }.getOrDefault(false)
+    @JavascriptInterface fun openDownloads() = ui { runCatching { a.startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) } }
+
+    // ------------------------------------------------ settings
+    @JavascriptInterface fun getSettings(): String = JSONObject().put("wifi", Dl.wifiOnly(ctx)).put("quality", Vault.quality(ctx)).put("engine", Ytd.engine).toString()
+    @JavascriptInterface fun setWifi(v: Boolean) = Dl.setWifiOnly(ctx, v)
+    @JavascriptInterface fun setQuality(q: String) = Vault.setQuality(ctx, q)
+    @JavascriptInterface fun updateEngine(id: String) { scope.launch { Ytd.update(ctx); cb(id, JSONObject().put("engine", Ytd.engine)) } }
+
+    // ------------------------------------------------ in-app browser + history
+    @JavascriptInterface fun browse(url: String) = ui { a.startActivity(Intent(a, BrowserActivity::class.java).setData(Uri.parse(url))) }
+    @JavascriptInterface fun history(): String = History.all(ctx).toString()
+    @JavascriptInterface fun historyRemove(time: String) = History.remove(ctx, time.toLongOrNull() ?: 0)
+    @JavascriptInterface fun historyClear() = History.clear(ctx)
+
+    // ------------------------------------------------ vault (the PIN never leaves the phone)
+    @JavascriptInterface fun vaultState(): String = JSONObject().put("hasPin", Vault.hasPin(ctx)).put("open", vaultOpen).put("email", Vault.email(ctx))
+        .put("reset", resetAllowed).put("count", Vault.files(ctx).size).toString()
+    @JavascriptInterface fun vaultSetPin(pin: String): Boolean {
+        if (Vault.hasPin(ctx) && !resetAllowed && !vaultOpen) return false
+        if (pin.length !in 4..8 || !pin.all { it.isDigit() }) return false
+        Vault.setPin(ctx, pin); resetAllowed = false; vaultOpen = true; return true
+    }
+    @JavascriptInterface fun vaultUnlock(pin: String): Boolean = Vault.check(ctx, pin).also { if (it) vaultOpen = true }
+    @JavascriptInterface fun vaultLock() { vaultOpen = false; resetAllowed = false }
+    @JavascriptInterface fun vaultNewRecovery(): String = if (vaultOpen) Vault.newRecovery(ctx) else ""
+    @JavascriptInterface fun vaultRecover(code: String): Boolean = Vault.checkRecovery(ctx, code).also { if (it) resetAllowed = true }
+    @JavascriptInterface fun vaultPickEmail(id: String) = ui {
+        a.launch(AccountManager.newChooseAccountIntent(null, null, arrayOf("com.google"), null, null, null, null)) { _, d ->
+            val m = d?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME).orEmpty()
+            if (m.isNotEmpty() && vaultOpen) Vault.setEmail(ctx, m)
+            cb(id, JSONObject().put("email", if (vaultOpen) m else ""))
+        }
+    }
+    @JavascriptInterface fun vaultForgotEmail(id: String) = ui {
+        val saved = Vault.email(ctx)
+        if (saved.isEmpty()) { cb(id, JSONObject().put("ok", false).put("why", "noemail")); return@ui }
+        a.launch(AccountManager.newChooseAccountIntent(null, null, arrayOf("com.google"), null, null, null, null)) { _, d ->
+            val m = d?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME).orEmpty()
+            if (m.isEmpty()) { cb(id, JSONObject().put("ok", false).put("why", "cancel")); return@launch }
+            if (!m.equals(saved, true)) { cb(id, JSONObject().put("ok", false).put("why", "wrong")); return@launch }
+            val km = a.getSystemService(KeyguardManager::class.java)
+            @Suppress("DEPRECATION")
+            val ki = if (km?.isKeyguardSecure == true) km.createConfirmDeviceCredentialIntent("داگری خێرا", "قوفڵی مۆبایلەکەت بکەرەوە") else null
+            if (ki == null) { resetAllowed = true; cb(id, JSONObject().put("ok", true)) }
+            else a.launch(ki) { rc, _ ->
+                val ok = rc == Activity.RESULT_OK; if (ok) resetAllowed = true
+                cb(id, JSONObject().put("ok", ok).put("why", if (ok) "" else "lock"))
+            }
+        }
+    }
+    @JavascriptInterface fun vaultFiles(): String {
+        if (!vaultOpen) return "[]"
+        return JSONArray(Vault.files(ctx).map { JSONObject().put("name", it.name).put("size", it.length()).put("mime", Vault.mime(it)).put("time", it.lastModified()) }).toString()
+    }
+    private fun vf(name: String): File? = if (!vaultOpen) null else File(Vault.dir(ctx), name).takeIf { it.exists() && it.parentFile == Vault.dir(ctx) }
+    @JavascriptInterface fun vaultOpenFile(name: String) = ui { vf(name)?.let { play(Vault.uri(ctx, it), Vault.mime(it), it.name) } }
+    @JavascriptInterface fun vaultUnhide(name: String): Boolean = vf(name)?.let { runCatching { Vault.unhide(ctx, it); true }.getOrDefault(false) } ?: false
+    @JavascriptInterface fun vaultDelete(name: String): Boolean = vf(name)?.let { Vault.delete(it); true } ?: false
+}
