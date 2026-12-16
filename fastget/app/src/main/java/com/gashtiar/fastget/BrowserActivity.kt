@@ -58,6 +58,7 @@ class BrowserActivity : Activity() {
     private val asked = HashSet<String>()     // what we already asked about on this page
     private var media: String? = null         // a direct media address found on the page
     private var pageUrl = ""
+    private var pageAsked = false
 
     private val RED = Color.parseColor("#E8344E"); private val BG = Color.parseColor("#0E0F14")
     private val CARD = Color.parseColor("#181A22"); private val CARD2 = Color.parseColor("#22252F"); private val MUTED = Color.parseColor("#9297A8")
@@ -258,7 +259,7 @@ class BrowserActivity : Activity() {
     }
 
     private fun changed(url: String) {
-        if (url != pageUrl) { pageUrl = url; media = null; asked.clear() }
+        if (url.substringBefore('#') != pageUrl.substringBefore('#')) { pageUrl = url; media = null; asked.clear(); pageAsked = false }
         if (!bar.hasFocus()) bar.setText(url.removePrefix("https://").removePrefix("www."))
         backBtn.alpha = if (web.canGoBack()) 1f else 0.3f; fwdBtn.alpha = if (web.canGoForward()) 1f else 0.3f
         if (Dl.looksLikeVideo(url)) offer("", url)
@@ -268,9 +269,11 @@ class BrowserActivity : Activity() {
     private fun offer(src: String, page: String) {
         val direct = src.startsWith("http") && !src.startsWith("blob:")
         if (direct) media = src
+        // ask only once per video page; after ✕ only the round ⬇ button stays
+        if (pageAsked) return
         val key = if (direct) src.substringBefore('?') else page
         if (key.isEmpty() || key in asked) return
-        asked += key
+        asked += key; pageAsked = true
         val name = if (direct) URLUtil.guessFileName(src, null, null) else (web.title ?: page)
         val plainFile = direct && !Dl.social(pageUrl) && !isStream(src)
         ask("دایبەزێنم؟", name, video = !plainFile) { q, h -> downloadPage(if (direct) src else null, q, h) }
