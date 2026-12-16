@@ -13,6 +13,8 @@ on:
       - 'posttest/**'
       - '.github/workflows/posttest.yml'
       - 'ahmadburhan/**'
+      - 'fastget/**'
+      - '.github/workflows/fastget.yml'
       - '.github/workflows/ahmadburhan.yml'
       - 'tools/**'
       - '.github/workflows/tgfeed.yml'

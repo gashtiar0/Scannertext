@@ -1,0 +1,62 @@
+name: Build FastGet APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'fastget/**'
+      - '.github/workflows/fastget.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Build release APK
+        shell: bash
+        working-directory: fastget
+        run: |
+          gradle assembleRelease --no-daemon 2>&1 | tee build.log
+          cp app/build/outputs/apk/release/app-release.apk FastGet.apk
+          ls -la FastGet.apk
+
+      - name: Report build errors
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import re
+          try:
+              lines = open('fastget/build.log', encoding='utf-8', errors='replace').read().splitlines()
+          except FileNotFoundError:
+              lines = ['build.log missing']
+          def esc(s):
+              return s.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          errs = [l for l in lines if not l.strip().startswith('at ') and re.search(r'(^e: |error|ERROR|FAILURE|What went wrong|Could not|Unresolved|AAPT|failed)', l)]
+          print('::error title=Errors::' + esc('\n'.join(errs[:60])[:6000]))
+          print('::error title=Tail::' + esc('\n'.join(lines[-70:])[:6000]))
+          PY
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: fastget-v1.0.${{ github.run_number }}
+          name: داگری خێرا v1.0.${{ github.run_number }}
+          body: |
+            ⚡ داگری خێرا: داگرتنی فایل، ڤیدیۆ و دەنگ — بێ ڕیکلام، بێبەرامبەر.
+            📱 `FastGet.apk` دابگرە و دایبمەزرێنە (Android 8.0 یان نوێتر).
+          files: fastget/FastGet.apk
+          make_latest: true
