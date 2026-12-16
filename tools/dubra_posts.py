@@ -36,6 +36,8 @@ for line in raw.splitlines():
 changed = False
 for ts, ev, o in sorted(events, key=lambda x: x[0]):
     k = o.get("k")
+    if k == "post" and o.get("g") and (o["g"] in posts or o["g"] in deleted):
+        continue          # already saved straight to GitHub by the owner's phone
     if k == "post" and ev["id"] not in posts and ev["id"] not in deleted:
         img = ""
         att = (ev.get("attachment") or {}).get("url")
