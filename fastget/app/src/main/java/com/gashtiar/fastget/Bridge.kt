@@ -192,9 +192,27 @@ class Bridge(private val a: MainActivity) {
             return false
         }
         val f = updFile(); if (!f.exists()) return false
-        ui {
-            val u = androidx.core.content.FileProvider.getUriForFile(a, "com.gashtiar.fastget.files", f)
-            a.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(u, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        // install through a session: from Android 12 on, once Kurdfast has updated itself one time, later updates need no tap
+        scope.launch {
+            runCatching {
+                val pi = a.packageManager.packageInstaller
+                val params = android.content.pm.PackageInstaller.SessionParams(android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+                params.setAppPackageName(a.packageName)
+                if (android.os.Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(android.content.pm.PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                val id = pi.createSession(params)
+                pi.openSession(id).use { s ->
+                    s.openWrite("base.apk", 0, f.length()).use { o -> f.inputStream().use { it.copyTo(o) }; s.fsync(o) }
+                    val flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT or (if (android.os.Build.VERSION.SDK_INT >= 31) android.app.PendingIntent.FLAG_MUTABLE else 0)
+                    val p = android.app.PendingIntent.getBroadcast(a, id, Intent(a, InstallReceiver::class.java), flags)
+                    s.commit(p.intentSender)
+                }
+            }.onFailure {
+                // fall back to the classic installer screen
+                ui {
+                    val u = androidx.core.content.FileProvider.getUriForFile(a, "com.gashtiar.fastget.files", f)
+                    a.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(u, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                }
+            }
         }
         return true
     }
