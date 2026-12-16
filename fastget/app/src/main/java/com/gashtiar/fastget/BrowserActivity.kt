@@ -22,6 +22,9 @@ import kotlinx.coroutines.*
 
 /** In-app browser for any website. Whenever a video or audio shows up on a page, it asks: download it? */
 class BrowserActivity : Activity() {
+    companion object { @Volatile var alive = false; @Volatile var lastUrl = ""; @Volatile var lastTitle = "" }
+    private var badge: TextView? = null
+    private val ticker = android.os.Handler(android.os.Looper.getMainLooper())
     private lateinit var web: WebView
     private lateinit var bar: EditText
     private lateinit var prog: ProgressBar
@@ -129,6 +132,7 @@ class BrowserActivity : Activity() {
             } else false
         }
         col.addView(web, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        col.addView(navBar())
 
         // ---------- "download?" card
         card = LinearLayout(this).apply {
@@ -153,7 +157,7 @@ class BrowserActivity : Activity() {
         btns.addView(yes, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginEnd = dp(10) })
         btns.addView(no, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         card.addView(btns)
-        root.addView(card, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM).apply { setMargins(dp(12), 0, dp(12), dp(14)) })
+        root.addView(card, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM).apply { setMargins(dp(12), 0, dp(12), dp(84)) })
 
         // ---------- always-there download button
         val fab = TextView(this).apply {
@@ -161,16 +165,60 @@ class BrowserActivity : Activity() {
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(RED) }
             setOnClickListener { downloadPage(media) }
         }
-        root.addView(fab, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.BOTTOM or Gravity.START).apply { setMargins(dp(18), 0, dp(18), dp(22)) })
+        root.addView(fab, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.BOTTOM or Gravity.START).apply { setMargins(dp(18), 0, dp(18), dp(92)) })
         card.bringToFront()
 
         setContentView(root)
         go(intent?.dataString ?: "https://www.google.com/")
     }
 
-    override fun onNewIntent(i: Intent) { super.onNewIntent(i); i.dataString?.let { go(it) } }
+    /** The same four buttons as the main screen, always at the bottom. */
+    private fun navBar(): LinearLayout {
+        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(CARD); layoutDirection = View.LAYOUT_DIRECTION_RTL; setPadding(0, dp(6), 0, dp(6)) }
+        fun item(icon: Int, label: String, tab: String, on: Boolean): View {
+            val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+            val pill = FrameLayout(this).apply { if (on) background = round(RED, 16) }
+            val iv = ImageView(this).apply { setImageResource(icon); setColorFilter(if (on) Color.WHITE else MUTED) }
+            pill.addView(iv, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+            if (tab == "list") {
+                badge = TextView(this).apply { textSize = 10f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD
+                    background = GradientDrawable().apply { setColor(RED); cornerRadius = dp(9).toFloat(); setStroke(dp(2), CARD) }; visibility = View.GONE; setPadding(dp(4), 0, dp(4), 0) }
+                pill.addView(badge, FrameLayout.LayoutParams(WRAP_CONTENT, dp(18), Gravity.TOP or Gravity.END).apply { topMargin = -dp(2); marginEnd = dp(8) })
+            }
+            box.addView(pill, LinearLayout.LayoutParams(dp(58), dp(32)))
+            box.addView(TextView(this).apply { text = label; textSize = 11f; setTextColor(if (on) RED else MUTED); if (on) typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER })
+            box.setOnClickListener {
+                if (tab == "sites") return@setOnClickListener
+                startActivity(Intent(this, MainActivity::class.java).putExtra("tab", tab).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+            }
+            return box
+        }
+        listOf(Triple(R.drawable.nav_dl, "داگرتن", "home"), Triple(R.drawable.nav_web, "ماڵپەڕەکان", "sites"),
+            Triple(R.drawable.nav_list, "داگیراوەکان", "list"), Triple(R.drawable.nav_set, "ڕێکخستن", "set")).forEach { (i, l, t) ->
+            bar.addView(item(i, l, t, t == "sites"), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        }
+        return bar
+    }
+
+    /** Red number on «داگیراوەکان» while something is downloading. */
+    private val tick = object : Runnable {
+        override fun run() {
+            Thread {
+                val n = Ytd.jobs.count { it.status == 0 } + runCatching {
+                    val items = Dl.items(applicationContext)
+                    Dl.states(applicationContext, items.map { it.id }).values.count { it.status == android.app.DownloadManager.STATUS_RUNNING || it.status == android.app.DownloadManager.STATUS_PENDING }
+                }.getOrDefault(0)
+                runOnUiThread { badge?.let { b -> b.text = if (n > 9) "9+" else "$n"; b.visibility = if (n > 0) View.VISIBLE else View.GONE } }
+            }.start()
+            ticker.postDelayed(this, 1500)
+        }
+    }
+    override fun onResume() { super.onResume(); alive = true; ticker.post(tick) }
+    override fun onPause() { super.onPause(); ticker.removeCallbacks(tick); lastUrl = pageUrl; lastTitle = web.title ?: pageUrl }
+
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); i.dataString?.let { if (it != pageUrl) go(it) } }
     override fun onBackPressed() { if (card.visibility == View.VISIBLE) hideCard() else if (web.canGoBack()) web.goBack() else super.onBackPressed() }
-    override fun onDestroy() { scope.cancel(); web.destroy(); super.onDestroy() }
+    override fun onDestroy() { alive = false; ticker.removeCallbacks(tick); scope.cancel(); web.destroy(); super.onDestroy() }
 
     private fun go(raw: String) {
         val t = raw.trim(); if (t.isEmpty()) return

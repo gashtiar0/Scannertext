@@ -119,7 +119,10 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun updateEngine(id: String) { scope.launch { Ytd.update(ctx); cb(id, JSONObject().put("engine", Ytd.engine)) } }
 
     // ------------------------------------------------ in-app browser + history
-    @JavascriptInterface fun browse(url: String) = ui { a.startActivity(Intent(a, BrowserActivity::class.java).setData(Uri.parse(url))) }
+    @JavascriptInterface fun browse(url: String) = ui { a.startActivity(Intent(a, BrowserActivity::class.java).setData(Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
+    /** Is a page still open in the browser? {open,url,title} */
+    @JavascriptInterface fun browserState(): String = JSONObject().put("open", BrowserActivity.alive).put("url", BrowserActivity.lastUrl).put("title", BrowserActivity.lastTitle).toString()
+    @JavascriptInterface fun resumeBrowser() = ui { a.startActivity(Intent(a, BrowserActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
     @JavascriptInterface fun history(): String = History.all(ctx).toString()
     @JavascriptInterface fun historyRemove(time: String) = History.remove(ctx, time.toLongOrNull() ?: 0)
     @JavascriptInterface fun historyClear() = History.clear(ctx)
@@ -161,7 +164,7 @@ class Bridge(private val a: MainActivity) {
             cb(id, JSONObject().put("ok", ok).put("fail", fail))
         }
     }
-    @JavascriptInterface fun bridgeVersion() = 2
+    @JavascriptInterface fun bridgeVersion() = 3
 
     // ------------------------------------------------ vault (the PIN never leaves the phone)
     @JavascriptInterface fun vaultState(): String = JSONObject().put("hasPin", Vault.hasPin(ctx)).put("open", vaultOpen).put("email", Vault.email(ctx))
