@@ -61,10 +61,11 @@ class Bridge(private val a: MainActivity) {
 
     // ------------------------------------------------ downloads list
     @JavascriptInterface fun list(): String {
+        runCatching { AutoVault.check(ctx) }
         val arr = JSONArray()
         Ytd.jobs.forEach { j ->
             arr.put(JSONObject().put("key", "j" + j.id).put("title", j.title).put("kind", j.kind).put("status", listOf("run", "done", "fail")[j.status])
-                .put("progress", j.progress.toDouble()).put("line", j.line).put("size", j.size).put("mime", j.mime))
+                .put("progress", j.progress.toDouble()).put("line", j.line).put("size", j.size).put("mime", j.mime).put("dest", AutoVault.dest(ctx, "j" + j.id) ?: ""))
         }
         val items = Dl.items(ctx); val st = Dl.states(ctx, items.map { it.id })
         items.forEach { it ->
@@ -75,7 +76,7 @@ class Bridge(private val a: MainActivity) {
             }
             arr.put(JSONObject().put("key", "d" + it.id).put("title", it.title).put("kind", "file").put("status", status)
                 .put("progress", if ((s?.total ?: 0) > 0) s!!.done.toDouble() / s.total else 0.0).put("done", s?.done ?: 0).put("size", s?.total ?: 0)
-                .put("mime", s?.mime ?: "").put("time", it.time))
+                .put("mime", s?.mime ?: "").put("time", it.time).put("dest", AutoVault.dest(ctx, "d" + it.id) ?: ""))
         }
         return arr.toString()
     }

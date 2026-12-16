@@ -34,6 +34,26 @@ class BrowserActivity : Activity() {
     private lateinit var cardSub: TextView
     private lateinit var cardTitle: TextView
     private lateinit var yes: TextView
+    private lateinit var qLabel: TextView
+    private lateinit var qRow: LinearLayout
+    private lateinit var hRow: LinearLayout
+    private var chosenQ = "best"
+    private var chosenHide = false
+
+    private fun small(t: String) = TextView(this).apply { text = t; textSize = 12f; setTextColor(Color.parseColor("#D9FFFFFF")); setPadding(dp(2), dp(12), dp(2), dp(6)) }
+    private fun pills(opts: List<Pair<String, String>>, pick: (String) -> Unit) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        opts.forEachIndexed { i, (k, l) ->
+            addView(TextView(this@BrowserActivity).apply {
+                tag = k; text = l; textSize = 13f; gravity = Gravity.CENTER; setPadding(dp(4), dp(10), dp(4), dp(10)); setOnClickListener { pick(k) }
+            }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { if (i > 0) marginStart = dp(6) })
+        }
+    }
+    private fun paint() {
+        fun row(r: LinearLayout, on: (String) -> Boolean) { for (i in 0 until r.childCount) { val t = r.getChildAt(i) as TextView; val sel = on(t.tag as String)
+            t.background = round(if (sel) Color.WHITE else 0x33FFFFFF, 12); t.setTextColor(if (sel) RED else Color.WHITE); t.typeface = if (sel) Typeface.DEFAULT_BOLD else Typeface.DEFAULT } }
+        row(qRow) { it == chosenQ }; row(hRow) { (it == "1") == chosenHide }
+    }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val asked = HashSet<String>()     // what we already asked about on this page
     private var media: String? = null         // a direct media address found on the page
@@ -118,7 +138,7 @@ class BrowserActivity : Activity() {
             }
             setDownloadListener { url, _, cd, mime, len ->
                 val c = Candidate(url, URLUtil.guessFileName(url, cd, mime), mime ?: "", len)
-                ask("دایبەزێنم؟", c.name) { Dl.start(applicationContext, c); toast("⬇ دەستی پێکرد") }
+                ask("دایبەزێنم؟", c.name) { _, h -> AutoVault.mark(applicationContext, "d" + Dl.start(applicationContext, c), h); toast(if (h) "⬇ دەستی پێکرد · 🔒 دەشاردرێتەوە" else "⬇ دەستی پێکرد") }
             }
         }
         web.setOnLongClickListener {
@@ -127,7 +147,7 @@ class BrowserActivity : Activity() {
                 val src = h.extra ?: return@setOnLongClickListener false
                 if (!src.startsWith("http")) return@setOnLongClickListener false
                 var name = URLUtil.guessFileName(src, null, "image/jpeg"); if (!name.contains('.')) name += ".jpg"
-                ask("وێنەکە دابەزێنم؟", name) { Dl.start(applicationContext, Candidate(src, name, "image/jpeg", -1)); toast("⬇ دەستی پێکرد") }
+                ask("وێنەکە دابەزێنم؟", name) { _, h -> AutoVault.mark(applicationContext, "d" + Dl.start(applicationContext, Candidate(src, name, "image/jpeg", -1)), h); toast(if (h) "⬇ دەستی پێکرد · 🔒 دەشاردرێتەوە" else "⬇ دەستی پێکرد") }
                 true
             } else false
         }
@@ -144,18 +164,27 @@ class BrowserActivity : Activity() {
         card.addView(cardTitle)
         cardSub = TextView(this).apply { textSize = 13f; setTextColor(Color.parseColor("#E6FFFFFF")); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
         card.addView(cardSub)
-        val btns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(12), 0, 0) }
+        // 1. quality
+        qLabel = small("١. کوالیتی"); card.addView(qLabel)
+        qRow = pills(listOf("best" to "🎬 1080p", "480" to "📱 480p", "audio" to "🎵 MP3")) { chosenQ = it; paint() }
+        card.addView(qRow)
+        // 2. hide?
+        card.addView(small("٢. شاردنەوە"))
+        hRow = pills(listOf("0" to "📂 نا، ئاسایی", "1" to "🔒 بەڵێ، بیشارەوە")) { chosenHide = it == "1"; paint() }
+        card.addView(hRow)
+        // 3. download
+        val btns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(14), 0, 0); gravity = Gravity.CENTER_VERTICAL }
+        yes = TextView(this).apply {
+            text = "⬇  ٣. دابەزێنە"; gravity = Gravity.CENTER; textSize = 17f; setTextColor(RED); typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, dp(14), 0, dp(14)); background = round(Color.WHITE, 16)
+        }
         val no = TextView(this).apply {
-            text = "نەخێر"; gravity = Gravity.CENTER; textSize = 15f; setTextColor(Color.WHITE); setPadding(0, dp(12), 0, dp(12))
-            background = GradientDrawable().apply { setStroke(dp(1), Color.WHITE); cornerRadius = dp(14).toFloat() }
+            text = "✕"; gravity = Gravity.CENTER; textSize = 18f; setTextColor(Color.WHITE)
+            background = GradientDrawable().apply { setStroke(dp(1), Color.WHITE); cornerRadius = dp(16).toFloat() }
             setOnClickListener { hideCard() }
         }
-        yes = TextView(this).apply {
-            text = "بەڵێ، دابەزێنە"; gravity = Gravity.CENTER; textSize = 15f; setTextColor(RED); typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, dp(12), 0, dp(12)); background = round(Color.WHITE, 14)
-        }
         btns.addView(yes, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginEnd = dp(10) })
-        btns.addView(no, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        btns.addView(no, LinearLayout.LayoutParams(dp(52), dp(52)))
         card.addView(btns)
         root.addView(card, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM).apply { setMargins(dp(12), 0, dp(12), dp(84)) })
 
@@ -163,7 +192,7 @@ class BrowserActivity : Activity() {
         val fab = TextView(this).apply {
             text = "⬇"; textSize = 22f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; elevation = dp(8).toFloat()
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(RED) }
-            setOnClickListener { downloadPage(media) }
+            setOnClickListener { val m = media; ask("دایبەزێنم؟", web.title ?: pageUrl, video = true) { q, h -> downloadPage(m, q, h) } }
         }
         root.addView(fab, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.BOTTOM or Gravity.START).apply { setMargins(dp(18), 0, dp(18), dp(92)) })
         card.bringToFront()
@@ -204,6 +233,7 @@ class BrowserActivity : Activity() {
     private val tick = object : Runnable {
         override fun run() {
             Thread {
+                runCatching { AutoVault.check(applicationContext) }
                 val n = Ytd.jobs.count { it.status == 0 } + runCatching {
                     val items = Dl.items(applicationContext)
                     Dl.states(applicationContext, items.map { it.id }).values.count { it.status == android.app.DownloadManager.STATUS_RUNNING || it.status == android.app.DownloadManager.STATUS_PENDING }
@@ -242,30 +272,27 @@ class BrowserActivity : Activity() {
         if (key.isEmpty() || key in asked) return
         asked += key
         val name = if (direct) URLUtil.guessFileName(src, null, null) else (web.title ?: page)
-        ask("دایبەزێنم؟", name) { downloadPage(if (direct) src else null) }
+        val plainFile = direct && !Dl.social(pageUrl) && !src.contains(".m3u8", true)
+        ask("دایبەزێنم؟", name, video = !plainFile) { q, h -> downloadPage(if (direct) src else null, q, h) }
     }
 
-    private fun downloadPage(direct: String?) {
+    private fun downloadPage(direct: String?, q: String, hide: Boolean) {
         hideCard()
         // a plain file (not a stream) goes straight to the download manager; everything else goes through the engine
         val clean = direct?.let { cleanMedia(it) }
-        if (clean != null && !clean.contains(".m3u8", true) && !Dl.social(pageUrl)) { startDirect(clean); return }
+        if (clean != null && !clean.contains(".m3u8", true) && !Dl.social(pageUrl)) { startDirect(clean, hide); return }
         val target = pageUrl.ifEmpty { direct ?: return }
         toast("⏳ دۆزینەوەی ڤیدیۆکە…")
         scope.launch {
             val info = runCatching { Ytd.info(target) }.getOrNull()
             // stories and other things the engine can't read: take the file the page itself is playing
-            if (info == null && clean != null && !clean.contains(".m3u8", true)) { startDirect(clean); return@launch }
+            if (info == null && clean != null && !clean.contains(".m3u8", true)) { startDirect(clean, hide); return@launch }
             val url = if (info != null) target else direct
             if (url == null) { toast("ڤیدیۆکە نەدۆزرایەوە — ئەگەر ستۆرییە، سەرەتا لێرە چوونەژوورەوە بکە و ستۆرییەکە لێ بدە"); return@launch }
             val title = info?.title ?: web.title ?: "ڤیدیۆ"
-            val q = Vault.quality(applicationContext)
-            if (q != "ask") { Ytd.start(applicationContext, url, q, title); toast("⬇ دەستی پێکرد"); return@launch }
-            val keys = arrayOf("best", "480", "audio")
-            AlertDialog.Builder(this@BrowserActivity, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(title)
-                .setItems(arrayOf("🎬 باشترین کوالیتی (تا 1080p)", "📱 480p (بچووک)", "🎵 تەنها دەنگ — MP3")) { _, w ->
-                    Ytd.start(applicationContext, url, keys[w], title); toast("⬇ دەستی پێکرد")
-                }.setNegativeButton("داخستن", null).show()
+            val job = Ytd.start(applicationContext, url, q, title)
+            AutoVault.mark(applicationContext, "j" + job.id, hide)
+            toast(if (hide) "⬇ دەستی پێکرد · 🔒 دەشاردرێتەوە" else "⬇ دەستی پێکرد")
         }
     }
 
@@ -278,15 +305,19 @@ class BrowserActivity : Activity() {
         b.build().toString()
     }.getOrDefault(u)
 
-    private fun startDirect(u: String) {
+    private fun startDirect(u: String, hide: Boolean) {
         var name = URLUtil.guessFileName(u, null, null)
         if (!name.contains('.') || name.endsWith(".bin")) name = "story_${System.currentTimeMillis()}.mp4"
-        Dl.start(applicationContext, Candidate(u, name, "", -1)); toast("⬇ دەستی پێکرد")
+        AutoVault.mark(applicationContext, "d" + Dl.start(applicationContext, Candidate(u, name, "", -1)), hide)
+        toast(if (hide) "⬇ دەستی پێکرد · 🔒 دەشاردرێتەوە" else "⬇ دەستی پێکرد")
     }
 
-    private fun ask(title: String, sub: String, onYes: () -> Unit) {
+    private fun ask(title: String, sub: String, video: Boolean = false, onGo: (String, Boolean) -> Unit) {
         cardSub.text = sub; cardTitle.text = "⬇  $title"
-        yes.setOnClickListener { hideCard(); onYes() }
+        chosenQ = Vault.quality(applicationContext).let { if (it == "ask") "best" else it }; chosenHide = false
+        qLabel.visibility = if (video) View.VISIBLE else View.GONE; qRow.visibility = qLabel.visibility
+        paint()
+        yes.setOnClickListener { hideCard(); onGo(chosenQ, chosenHide) }
         if (card.visibility != View.VISIBLE) {
             card.visibility = View.VISIBLE; card.translationY = dp(220).toFloat(); card.alpha = 0f
             card.animate().translationY(0f).alpha(1f).setDuration(420).setInterpolator(OvershootInterpolator(1.1f)).start()

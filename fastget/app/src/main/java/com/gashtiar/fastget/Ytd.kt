@@ -99,10 +99,11 @@ object Ytd {
 
     private suspend fun waitReady() { var n = 0; while (!ready && n++ < 100) delay(200); if (!ready) error("ئامادە نییە") }
 
-    fun start(ctx: Context, url: String, kind: String, title: String) {
+    fun start(ctx: Context, url: String, kind: String, title: String): Job {
         val job = Job(System.currentTimeMillis().toString(), url, kind).also { it.title = title }
         jobs.add(0, job)
         run(ctx.applicationContext, job)
+        return job
     }
 
     fun retry(ctx: Context, j: Job) { jobs.remove(j); start(ctx, j.url, j.kind, j.title) }
