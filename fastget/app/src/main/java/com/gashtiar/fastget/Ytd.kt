@@ -23,7 +23,7 @@ class App : Application() {
 }
 
 /** One video/audio job done by the yt-dlp engine. */
-class Job(val id: String, val url: String, val kind: String, val referer: String = "") {
+class Job(val id: String, val url: String, val kind: String, val referer: String = "", val section: String = "") {
     @Volatile var title = "…"
     @Volatile var progress = 0f
     @Volatile var line = "چاوەڕێیە…"
@@ -112,14 +112,15 @@ object Ytd {
 
     private suspend fun waitReady() { var n = 0; while (!ready && n++ < 100) delay(200); if (!ready) error("ئامادە نییە") }
 
-    fun start(ctx: Context, url: String, kind: String, title: String, referer: String = ""): Job {
-        val job = Job(System.currentTimeMillis().toString(), url, kind, referer).also { it.title = title }
+    /** section = "start-end" in seconds: only that part of the video is downloaded. */
+    fun start(ctx: Context, url: String, kind: String, title: String, referer: String = "", section: String = ""): Job {
+        val job = Job(System.currentTimeMillis().toString(), url, kind, referer, section).also { it.title = if (section.isEmpty()) title else "✂️ $title" }
         jobs.add(0, job)
         run(ctx.applicationContext, job)
         return job
     }
 
-    fun retry(ctx: Context, j: Job) { jobs.remove(j); start(ctx, j.url, j.kind, j.title, j.referer) }
+    fun retry(ctx: Context, j: Job) { jobs.remove(j); start(ctx, j.url, j.kind, j.title.removePrefix("✂️ "), j.referer, j.section) }
 
     fun cancel(j: Job) { runCatching { YoutubeDL.getInstance().destroyProcessById(j.id) }; jobs.remove(j) }
 
@@ -130,6 +131,10 @@ object Ytd {
             val r = YoutubeDLRequest(job.url)
             r.addOption("-o", dir.absolutePath + "/%(title).80B.%(ext)s")
             r.addOption("--no-playlist")
+            if (job.section.matches(Regex("""\d+(\.\d+)?-\d+(\.\d+)?"""))) {
+                r.addOption("--download-sections", "*" + job.section)
+                r.addOption("--force-keyframes-at-cuts")
+            }
             r.addOption("--no-mtime")
             synchronized(this@Ytd) { cookieSet = false; withLogin(r, job.url, job.referer) }
             when (job.kind) {

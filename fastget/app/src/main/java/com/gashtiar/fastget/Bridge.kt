@@ -56,6 +56,10 @@ class Bridge(private val a: MainActivity) {
     }
 
     @JavascriptInterface fun startVideo(url: String, kind: String, title: String) { Ytd.start(ctx, url, kind, title) }
+    /** Download only from start to end (seconds). */
+    @JavascriptInterface fun startVideoCut(url: String, kind: String, title: String, start: Double, end: Double) {
+        if (end > start && start >= 0) Ytd.start(ctx, url, kind, title, "", "%.1f-%.1f".format(java.util.Locale.US, start, end)) else Ytd.start(ctx, url, kind, title)
+    }
     @JavascriptInterface fun startFile(url: String, name: String, mime: String, size: String): Boolean =
         runCatching { Dl.start(ctx, Candidate(url, name, mime, size.toLongOrNull() ?: -1)); true }.getOrDefault(false)
 
@@ -165,7 +169,7 @@ class Bridge(private val a: MainActivity) {
             cb(id, JSONObject().put("ok", ok).put("fail", fail))
         }
     }
-    @JavascriptInterface fun bridgeVersion() = 7
+    @JavascriptInterface fun bridgeVersion() = 8
 
     // ------------------------------------------------ posts: full screen even when the app is closed
     @JavascriptInterface fun isLive(): Boolean = Posts.live(ctx)

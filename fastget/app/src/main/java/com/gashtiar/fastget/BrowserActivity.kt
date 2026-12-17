@@ -39,6 +39,8 @@ class BrowserActivity : Activity() {
     private lateinit var hRow: LinearLayout
     private var chosenQ = "best"
     private var chosenHide = false
+    private var chosenCut = false
+    private lateinit var cRow: LinearLayout
 
     private fun small(t: String) = TextView(this).apply { text = t; textSize = 12f; setTextColor(Color.parseColor("#D9FFFFFF")); setPadding(dp(2), dp(12), dp(2), dp(6)) }
     private fun pills(opts: List<Pair<String, String>>, pick: (String) -> Unit) = LinearLayout(this).apply {
@@ -52,7 +54,7 @@ class BrowserActivity : Activity() {
     private fun paint() {
         fun row(r: LinearLayout, on: (String) -> Boolean) { for (i in 0 until r.childCount) { val t = r.getChildAt(i) as TextView; val sel = on(t.tag as String)
             t.background = round(if (sel) Color.WHITE else 0x33FFFFFF, 12); t.setTextColor(if (sel) RED else Color.WHITE); t.typeface = if (sel) Typeface.DEFAULT_BOLD else Typeface.DEFAULT } }
-        row(qRow) { it == chosenQ }; row(hRow) { (it == "1") == chosenHide }
+        row(qRow) { it == chosenQ }; row(hRow) { (it == "1") == chosenHide }; row(cRow) { (it == "1") == chosenCut }
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val asked = HashSet<String>()     // what we already asked about on this page
@@ -173,6 +175,9 @@ class BrowserActivity : Activity() {
         card.addView(small("شاردنەوە"))
         hRow = pills(listOf("0" to "📂 نا، ئاسایی", "1" to "🔒 بەڵێ، بیشارەوە")) { chosenHide = it == "1"; paint() }
         card.addView(hRow)
+        // ✂️ the whole video or only a part
+        cRow = pills(listOf("0" to "🎬 هەمووی", "1" to "✂️ بڕینی بەشێک")) { chosenCut = it == "1"; paint() }
+        card.addView(cRow)
         // 3. download
         val btns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(14), 0, 0); gravity = Gravity.CENTER_VERTICAL }
         yes = TextView(this).apply {
@@ -294,10 +299,38 @@ class BrowserActivity : Activity() {
             if (url == null) { toast("ڤیدیۆکە نەدۆزرایەوە — ئەگەر ستۆرییە، سەرەتا لێرە چوونەژوورەوە بکە و ستۆرییەکە لێ بدە"); return@launch }
             val title = info?.title ?: web.title ?: "ڤیدیۆ"
             // a stream seen on the page (pieces): let the engine join them, with the page as referer
-            val job = Ytd.start(applicationContext, url, q, title, if (info == null) pageUrl else "")
-            AutoVault.mark(applicationContext, "j" + job.id, hide)
-            toast(if (hide) "⬇ دەستی پێکرد · 🔒 دەشاردرێتەوە" else "⬇ دەستی پێکرد")
+            val go = { section: String ->
+                val job = Ytd.start(applicationContext, url, q, title, if (info == null) pageUrl else "", section)
+                AutoVault.mark(applicationContext, "j" + job.id, hide)
+                toast(if (hide) "⬇ دەستی پێکرد · 🔒 دەشاردرێتەوە" else "⬇ دەستی پێکرد")
+            }
+            if (chosenCut) askCut(info?.duration ?: 0) { go(it) } else go("")
         }
+    }
+
+    private fun fmt(s: Int) = "%d:%02d".format(s / 60, s % 60)
+    private fun parseT(t: String): Int? = runCatching {
+        val p = t.trim().replace('٫', ':').replace('.', ':').split(':').map { it.trim().toInt() }
+        when (p.size) { 1 -> p[0]; 2 -> p[0] * 60 + p[1]; 3 -> p[0] * 3600 + p[1] * 60 + p[2]; else -> null }
+    }.getOrNull()
+
+    /** Ask from / to (m:ss) for the part to download. */
+    private fun askCut(duration: Int, done: (String) -> Unit) {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0) }
+        fun field(hint: String, v: String) = EditText(this).apply { this.hint = hint; setText(v); inputType = android.text.InputType.TYPE_CLASS_DATETIME or android.text.InputType.TYPE_DATETIME_VARIATION_TIME; textDirection = View.TEXT_DIRECTION_LTR }
+        val from = field("لە (0:00)", "0:00"); val to = field("بۆ (0:25)", if (duration > 0) fmt(minOf(duration, 25)) else "0:25")
+        val len = TextView(this).apply { setPadding(0, dp(6), 0, 0) }
+        fun upd() { val a = parseT(from.text.toString()); val b = parseT(to.text.toString()); len.text = if (a != null && b != null && b > a) "⏱ " + fmt(b - a) else "⚠️" }
+        val w = object : android.text.TextWatcher { override fun afterTextChanged(e: android.text.Editable?) = upd(); override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}; override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {} }
+        from.addTextChangedListener(w); to.addTextChangedListener(w); upd()
+        box.addView(TextView(this).apply { text = if (duration > 0) "درێژی ڤیدیۆ: " + fmt(duration) else "کات بنووسە (خولەک:چرکە)" })
+        box.addView(from); box.addView(to); box.addView(len)
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle("✂️ کام بەش دابەزێت؟").setView(box)
+            .setPositiveButton("⬇ دابەزێنە") { _, _ ->
+                val a = parseT(from.text.toString()); val b = parseT(to.text.toString())
+                if (a == null || b == null || b <= a) { toast("کاتەکان هەڵەن"); return@setPositiveButton }
+                done("$a-$b")
+            }.setNegativeButton("داخستن", null).show()
     }
 
     private fun isStream(u: String) = u.contains(".m3u8", true) || u.contains(".mpd", true)
@@ -320,8 +353,8 @@ class BrowserActivity : Activity() {
 
     private fun ask(title: String, sub: String, video: Boolean = false, onGo: (String, Boolean) -> Unit) {
         cardSub.text = sub; cardTitle.text = "⬇  $title"
-        chosenQ = Vault.quality(applicationContext).let { if (it == "ask") "best" else it }; chosenHide = false
-        qLabel.visibility = if (video) View.VISIBLE else View.GONE; qRow.visibility = qLabel.visibility
+        chosenQ = Vault.quality(applicationContext).let { if (it == "ask") "best" else it }; chosenHide = false; chosenCut = false
+        qLabel.visibility = if (video) View.VISIBLE else View.GONE; qRow.visibility = qLabel.visibility; cRow.visibility = qLabel.visibility
         paint()
         yes.setOnClickListener { hideCard(); onGo(chosenQ, chosenHide) }
         if (card.visibility != View.VISIBLE) {
