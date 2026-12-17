@@ -56,6 +56,19 @@ class Bridge(private val a: MainActivity) {
     }
 
     @JavascriptInterface fun startVideo(url: String, kind: String, title: String) { Ytd.start(ctx, url, kind, title) }
+    /** Title, length and a playable link, for the ✂️ cut section. */
+    @JavascriptInterface fun preview(raw: String, id: String) {
+        scope.launch {
+            val u = Dl.normalize(raw); val out = JSONObject().put("url", u)
+            try {
+                val i = Ytd.info(u); out.put("title", i.title).put("thumb", i.thumb).put("duration", i.duration)
+                out.put("stream", runCatching { Ytd.previewUrl(u) }.getOrDefault(""))
+            } catch (e: Throwable) { out.put("error", (e.message ?: "error").lines().lastOrNull { it.contains("ERROR") } ?: (e.message ?: "error").take(200)) }
+            cb(id, out)
+        }
+    }
+    @JavascriptInterface fun engineInfo(): String = JSONObject().put("engine", Ytd.engine).put("ready", Ytd.ready).toString()
+
     /** Download only from start to end (seconds). */
     @JavascriptInterface fun startVideoCut(url: String, kind: String, title: String, start: Double, end: Double) {
         if (end > start && start >= 0) Ytd.start(ctx, url, kind, title, "", "%.1f-%.1f".format(java.util.Locale.US, start, end)) else Ytd.start(ctx, url, kind, title)
@@ -169,7 +182,7 @@ class Bridge(private val a: MainActivity) {
             cb(id, JSONObject().put("ok", ok).put("fail", fail))
         }
     }
-    @JavascriptInterface fun bridgeVersion() = 8
+    @JavascriptInterface fun bridgeVersion() = 9
 
     // ------------------------------------------------ posts: full screen even when the app is closed
     @JavascriptInterface fun isLive(): Boolean = Posts.live(ctx)

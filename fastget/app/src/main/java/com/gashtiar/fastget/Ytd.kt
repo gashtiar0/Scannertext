@@ -103,6 +103,15 @@ object Ytd {
         }
     }
 
+    /** A playable link (video+sound in one file) so the page can show the video before downloading. */
+    suspend fun previewUrl(url: String): String = withContext(Dispatchers.IO) {
+        waitReady()
+        val rq = YoutubeDLRequest(url); cookieSet = false; withLogin(rq, url)
+        rq.addOption("--no-playlist"); rq.addOption("-g")
+        rq.addOption("-f", "b[vcodec!=none][acodec!=none][height<=720]/b[vcodec!=none][acodec!=none]/b")
+        YoutubeDL.getInstance().execute(rq).out.lines().firstOrNull { it.startsWith("http") }?.trim() ?: ""
+    }
+
     suspend fun info(url: String, referer: String = ""): Info = withContext(Dispatchers.IO) {
         waitReady()
         val rq = YoutubeDLRequest(url); cookieSet = false; withLogin(rq, url, referer); rq.addOption("--no-playlist")
