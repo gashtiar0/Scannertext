@@ -41,8 +41,6 @@ jobs:
           YT=$(python3 -c "import json;print(json.load(open('pub/config.json')).get('yt') or 'ahmadburhan1380')" 2>/dev/null || echo ahmadburhan1380)
           python3 tools/tgfeed.py "$TG" pub/tg.json || true
           python3 tools/ytfeed.py "$YT" pub/yt.json || true
-          TGB=$(python3 -c "import json;print(json.load(open('pub/config.json')).get('tgBooks') or 'ktebakan_books')" 2>/dev/null || echo ktebakan_books)
-          python3 tools/tgfeed.py "$TGB" pub/tgbooks.json || true
       - name: Publish to the tgfeed branch
         run: |
           cd pub

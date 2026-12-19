@@ -23,13 +23,8 @@ for _ in range(3):                       # ~60 newest posts
         t = m.group(1) if m else ""
         m = re.search(r'tgme_widget_message_views">([^<]*)<', part)
         views = m.group(1) if m else ""
-        m = re.search(r'tgme_widget_message_document_title[^>]*>(.*?)</div>', part, re.S)
-        doc = html.unescape(re.sub(r"<[^>]+>", "", m.group(1))).strip() if m else ""
-        m = re.search(r'tgme_widget_message_document_extra[^>]*>(.*?)</div>', part, re.S)
-        extra = html.unescape(re.sub(r"<[^>]+>", "", m.group(1))).strip() if m else ""
-        kind = "voice" if "tgme_widget_message_voice" in part else "audio" if ("audio_player" in part or "tgme_widget_message_audio" in part) else "doc" if doc else ""
-        if text or img or doc or kind:
-            chunk.append({"id": pid, "text": text, "image": img, "time": t, "views": views, "doc": doc, "extra": extra, "kind": kind})
+        if text or img:
+            chunk.append({"id": pid, "text": text, "image": img, "time": t, "views": views})
     if not chunk:
         break
     posts += chunk
