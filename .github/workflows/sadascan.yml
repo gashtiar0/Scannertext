@@ -1,0 +1,62 @@
+name: Build SadaScan APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'sadascan/**'
+      - '.github/workflows/sadascan.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Build release APK
+        shell: bash
+        working-directory: sadascan
+        run: |
+          gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
+          cp app/build/outputs/apk/release/app-release.apk SadaScan.apk
+          ls -la SadaScan.apk
+
+      - name: Report build errors
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import re
+          try:
+              lines = open('sadascan/build.log', encoding='utf-8', errors='replace').read().splitlines()
+          except FileNotFoundError:
+              lines = ['build.log missing']
+          def esc(s):
+              return s.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          errs = [l for l in lines if re.search(r'(^e: |error|ERROR|FAILURE|What went wrong|Could not|Unresolved)', l)]
+          print('::error title=Errors::' + esc('\n'.join(errs[:60])[:6000]))
+          print('::error title=Tail::' + esc('\n'.join(lines[-70:])[:6000]))
+          PY
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: sadascan-v1.0.${{ github.run_number }}
+          name: سکانی سادە (SadaScan) v1.0.${{ github.run_number }}
+          body: |
+            ⚡ دوگمەی خۆکار و ◉ دوگمەی دەستی لەسەر شاشە: نووسین و بارکۆد سکان دەکات.
+            📱 `SadaScan.apk` دابگرە و دایبمەزرێنە (Android 7.0 یان نوێتر).
+          files: sadascan/SadaScan.apk
+          make_latest: false
