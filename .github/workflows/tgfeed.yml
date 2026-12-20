@@ -44,6 +44,10 @@ jobs:
           python3 tools/ytfeed.py "$YT" pub/yt.json || true
           TGB=$(python3 -c "import json;print(json.load(open('pub/config.json')).get('tgBooks') or 'ktebakan_books')" 2>/dev/null || echo ktebakan_books)
           python3 tools/tgfeed.py "$TGB" pub/tgbooks.json || true
+      - name: New Telegram / YouTube posts as full-screen app posts
+        env:
+          AB_PRIV: ${{ secrets.AB_PRIV }}
+        run: cd pub && python3 ../tools/ab_autopost.py ahmadburhan-63caf5e3f4fcc64823049cfa || true
       - name: Publish to the tgfeed branch
         run: |
           cd pub
