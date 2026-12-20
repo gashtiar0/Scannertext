@@ -57,7 +57,7 @@ class MainActivity : AppCompatActivity() {
         status = TextView(this).apply { textSize = 15f; gravity = Gravity.CENTER }
         col.addView(status, full)
         gap(12)
-        col.addView(Ui.button(this, "▶  دەستپێکردن", Ui.GREEN).apply { setOnClickListener { onStart() } }, full)
+        col.addView(Ui.button(this, "▶  دەستپێکردن", Ui.GREEN).apply { setOnClickListener { onStartClick() } }, full)
         gap(10)
         col.addView(Ui.button(this, "■  وەستاندن", Ui.CARD, Ui.TEXT).apply {
             setOnClickListener {
@@ -115,7 +115,7 @@ class MainActivity : AppCompatActivity() {
         status.setTextColor(if (on) Ui.GREEN else Ui.MUTED)
     }
 
-    private fun onStart() {
+    private fun onStartClick() {
         if (!Settings.canDrawOverlays(this)) {
             waitingOverlay = true
             Toast.makeText(this, "ڕێگە بدە «سکانی سادە» لەسەر ئەپەکانی تر دەربکەوێت", Toast.LENGTH_LONG).show()
