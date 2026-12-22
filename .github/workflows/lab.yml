@@ -1,0 +1,14 @@
+name: Voice lab
+on: { push: { branches: [voice-lab] } }
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: |
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q sherpa-onnx soundfile huggingface_hub jiwer "transformers<5" numpy
+          python lab.py
