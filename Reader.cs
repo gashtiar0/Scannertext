@@ -68,18 +68,65 @@ namespace Kopikar
             using (var m = new MemoryStream()) { b.Save(m, ImageFormat.Bmp); return Pix.LoadFromMemory(m.ToArray()); }
         }
 
-        /// Large letters read better smaller, and a single line better as one block, so a weak reading is tried again.
+        static int Letters(Line l) => l.Text.Count(char.IsLetterOrDigit);
+
+        /// The engine's own page layout breaks up a picture that holds only a line or two, so those are cut into lines here.
         static IEnumerable<string> Best(Bitmap b, double k, string lang, float sure)
         {
-            List<Line> best = null; double top = -1;
-            foreach (var (scale, how) in new[] { (k, PageSegMode.Auto), (k / 2, PageSegMode.Auto), (k / 2, PageSegMode.SingleBlock), (k, PageSegMode.SingleBlock) })
+            var bands = Bands(b);
+            List<Line> byLine = bands.Count > 0 && bands.Count <= 3 ? ByLine(b, bands, lang, sure) : null, page = null;
+            if (byLine != null && Sure(byLine) >= 75) return byLine.Select(l => l.Text);
+            using (var pix = Enlarge(b, k)) page = Text(pix, lang, sure);
+            if (byLine == null && Sure(page) < 75 && bands.Count > 0 && bands.Count <= 60 && sure < 60) byLine = ByLine(b, bands, lang, sure);
+            double Score(List<Line> x) => x == null ? -1 : x.Sum(l => Math.Max(0, l.Conf - 50) * Letters(l));
+            return (Score(byLine) > Score(page) ? byLine : page).Select(l => l.Text);
+        }
+
+        static double Sure(List<Line> x) { double n = x.Sum(Letters); return n == 0 ? 0 : x.Sum(l => l.Conf * Letters(l)) / n; }
+
+        static List<Line> ByLine(Bitmap b, List<Rectangle> bands, string lang, float sure)
+        {
+            var all = new List<Line>();
+            foreach (var r in bands)
+                using (var cut = b.Clone(r, PixelFormat.Format24bppRgb))
+                using (var pix = Enlarge(cut, Math.Max(.2, Math.Min(4, 52.0 / r.Height))))
+                    all.AddRange(Text(pix, lang, sure, PageSegMode.SingleLine));
+            return all;
+        }
+
+        /// Rows of ink, top to bottom, on an even background.
+        static List<Rectangle> Bands(Bitmap b)
+        {
+            int w = b.Width, h = b.Height; var d = b.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+            var p = new byte[d.Stride * h]; Marshal.Copy(d.Scan0, p, 0, p.Length); int stride = d.Stride; b.UnlockBits(d);
+            var gray = new byte[w * h]; var count = new int[256];
+            for (int y = 0, i = 0; y < h; y++) for (int x = 0, o = y * stride; x < w; x++, o += 3, i++) { byte v = (byte)((p[o] * 29 + p[o + 1] * 150 + p[o + 2] * 77) >> 8); gray[i] = v; count[v]++; }
+            int back = 0, best = -1; for (int v = 0; v < 256; v++) { int n = 0; for (int q = Math.Max(0, v - 6); q <= Math.Min(255, v + 6); q++) n += count[q]; if (n > best) { best = n; back = v; } }
+            var list = new List<Rectangle>(); if (best < w * h * .5) return list;
+            var rows = new List<int[]>(); int[] now = null;
+            for (int y = 0; y < h; y++)
             {
-                List<Line> now; using (var pix = Enlarge(b, scale)) now = Text(pix, lang, sure, how);
-                double letters = now.Sum(l => l.Text.Count(char.IsLetterOrDigit)), score = now.Sum(l => Math.Max(0, l.Conf - 50) * l.Text.Count(char.IsLetterOrDigit));
-                if (score > top) { top = score; best = now; }
-                if (letters > 0 && now.Sum(l => l.Conf * l.Text.Count(char.IsLetterOrDigit)) / letters >= 82 || sure > 60) break;
+                int l = -1, r = -1; for (int x = 0, i = y * w; x < w; x++, i++) if (Math.Abs(gray[i] - back) > 60) { if (l < 0) l = x; r = x; }
+                if (l < 0) { now = null; continue; }
+                if (now == null) rows.Add(now = new[] { y, y, l, r }); else { now[1] = y; now[2] = Math.Min(now[2], l); now[3] = Math.Max(now[3], r); }
             }
-            return best.Select(l => l.Text);
+            if (rows.Count == 0) return list;
+            int tall = rows.Max(r => r[1] - r[0] + 1);
+            // dots and accents belong to the nearest line
+            for (int i = 0; i < rows.Count; i++)
+            {
+                if (rows.Count == 1 || rows[i][1] - rows[i][0] + 1 >= tall * .4) continue;
+                int up = i > 0 ? rows[i][0] - rows[i - 1][1] : int.MaxValue, down = i < rows.Count - 1 ? rows[i + 1][0] - rows[i][1] : int.MaxValue;
+                if (Math.Min(up, down) > tall * .5) continue;
+                var to = rows[up < down ? i - 1 : i + 1]; to[0] = Math.Min(to[0], rows[i][0]); to[1] = Math.Max(to[1], rows[i][1]); to[2] = Math.Min(to[2], rows[i][2]); to[3] = Math.Max(to[3], rows[i][3]);
+                rows.RemoveAt(i); i = Math.Max(-1, i - 2);
+            }
+            foreach (var r in rows)
+            {
+                int high = r[1] - r[0] + 1; if (high < 6) continue; int pad = Math.Max(2, high / 6);
+                list.Add(Rectangle.FromLTRB(Math.Max(0, r[2] - pad * 2), Math.Max(0, r[0] - pad), Math.Min(w, r[3] + 1 + pad * 2), Math.Min(h, r[1] + 1 + pad)));
+            }
+            return list;
         }
 
         static List<Line> Lines(Pix pix, string lang, PageSegMode how = PageSegMode.Auto)
@@ -99,7 +146,7 @@ namespace Kopikar
             return list;
         }
 
-        static List<Line> Text(Pix pix, string lang, float sure, PageSegMode how)
+        static List<Line> Text(Pix pix, string lang, float sure, PageSegMode how = PageSegMode.Auto)
         {
             var lines = Lines(pix, lang == "en" ? "eng" : "Arabic", how);
             if (lang != "en") Reread(pix, lines, "eng", l => TextTools.MostlyLatin(l.Text), 0);

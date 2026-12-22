@@ -41,7 +41,8 @@ namespace Kopikar
                 using (var b = Draw(Brushes.White, Brushes.Black, 16, "گۆڕینی شاشەی ئایفۆن لە دوکانەکەمان", "نرخی مۆبایلەکە پێنج سەد هەزار دینارە", "Samsung Galaxy S24 Ultra 256GB")) Reader.Read(b, "text", "auto");
                 log.AppendLine("second time " + w.ElapsedMilliseconds + "ms");
                 foreach (var size in new[] { 11, 24, 36, 60 })
-                    using (var b = Draw(Brushes.White, Brushes.Black, size, "نرخی مۆبایلەکە پێنج سەد هەزار دینارە")) Check("one line " + size, Reader.Read(b, "text", "auto"), "دینار");
+                    using (var b = Draw(Brushes.White, Brushes.Black, size, "نرخی مۆبایلەکە پێنج سەد هەزار دینارە")) Check("one line " + size, Reader.Read(b, "text", "auto"), "مۆبایلەکە", "سەد هەزار دینارە");
+                using (var b = Draw(Brushes.White, Brushes.Black, 13, Enumerable.Range(1, 12).Select(n => n % 2 == 0 ? "گۆڕینی شاشەی ئایفۆن لە دوکانەکەمان" : "Invoice line number " + (n * 111)).ToArray())) Check("page", Reader.Read(b, "text", "auto"), "111", "1221", "گۆڕینی شاشەی");
                 w.Restart();
                 using (var b = Draw(Ui.B("#1E1E1E"), Brushes.White, 14, "هەموو ڕۆژێک کراوەین", "Order number 88213"))
                     Check("dark", Reader.Read(b, "text", "auto"), "88213");
