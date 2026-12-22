@@ -22,7 +22,7 @@ namespace Kopikar
         [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint key);
         [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
         [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
-        public static bool HotKeyOk;
+        public static bool HotKeyOk, VoiceKeyOk;
 
         public Bubble()
         {
@@ -55,8 +55,8 @@ namespace Kopikar
             base.OnSourceInitialized(e);
             var h = new WindowInteropHelper(this).Handle;
             SetWindowLong(h, -20, GetWindowLong(h, -20) | 0x08000000 | 0x80); // never takes the focus, not in Alt+Tab
-            HotKeyOk = RegisterHotKey(h, 1, 2 | 4 | 0x4000, 0x20);
-            HwndSource.FromHwnd(h).AddHook((IntPtr w, int msg, IntPtr wp, IntPtr lp, ref bool done) => { if (msg == 0x0312) { done = true; App.Me.Snip(); } return IntPtr.Zero; });
+            HotKeyOk = RegisterHotKey(h, 1, 2 | 4 | 0x4000, 0x20); VoiceKeyOk = RegisterHotKey(h, 2, 2 | 4 | 0x4000, 0x4D);
+            HwndSource.FromHwnd(h).AddHook((IntPtr w, int msg, IntPtr wp, IntPtr lp, ref bool done) => { if (msg == 0x0312) { done = true; if (wp.ToInt32() == 2) App.Voice(); else App.Me.Snip(); } return IntPtr.Zero; });
         }
     }
 
@@ -228,8 +228,9 @@ namespace Kopikar
             {
                 var b = Ui.Button("سکانی شاشە", true, () => App.Me.Snip(), 18); b.MinHeight = 58;
                 p.Children.Add(b);
+                var v = Ui.Button("🎙 فەرمان بە دەنگ", true, App.Voice, 18); v.MinHeight = 50; v.ToolTip = Bubble.VoiceKeyOk ? "Ctrl + Shift + M" : null; p.Add(v, 8);
                 p.Add(Ui.Row(Ui.Button("وێنە لە فایل", false, App.Me.PickFile), Ui.Button("وێنەی کۆپیکراو", false, App.Me.FromClipboard)), 8);
-                p.Add(Ui.Text(Bubble.HotKeyOk ? "دوگمەی خێرا: Ctrl + Shift + Space" : "دوگمەی خێرا کار ناکات چونکە بەرنامەیەکی تر بەکاری دەهێنێت. دوگمە سەوزەکە بەکاربهێنە.", 13, false, Ui.Muted), 10);
+                p.Add(Ui.Text(Bubble.HotKeyOk ? "سکان: Ctrl + Shift + Space" + (Bubble.VoiceKeyOk ? "   ·   دەنگ: Ctrl + Shift + M" : "") : "دوگمەی خێرا کار ناکات چونکە بەرنامەیەکی تر بەکاری دەهێنێت. دوگمە سەوزەکە بەکاربهێنە.", 13, false, Ui.Muted), 10);
                 p.Add(Ui.Text("چی بخوێنێتەوە؟", 14, true), 14); p.Add(Ui.Modes(Draw), 6);
                 p.Add(Ui.Text("زمانی نووسین", 14, true), 14); p.Add(Ui.Langs(Draw), 6);
             }), 14);
@@ -238,6 +239,7 @@ namespace Kopikar
                 void R(double top, string a, Action x, string b, Action y) => p.Add(Ui.Row(Ui.Button(a, false, x), Ui.Button(b, false, y)), top);
                 R(0, "📷 سکانی کامێرا", () => Tool.Open(() => new CameraWindow()), "📱 مۆبایل بۆ کۆمپیوتەر", () => Tool.Open(() => new PhoneWindow()));
                 R(8, "🧾 لیستی سکان", () => Tool.Open(() => new ListWindow()), "🏷 دروستکردنی بارکۆد", () => Tool.Open(() => new CodeWindow()));
+                R(8, "💰 قەرزەکان", () => Tool.Open(() => new DebtWindow()), "🧮 کۆی ژمارەکان", () => new SumWindow(App.ClipText()).Show());
                 R(8, "✏ نیشانەکردنی شاشە", () => App.Me.Snip(true), "🌍 وەرگێڕان", () => App.Translate(null));
                 R(8, "🖼 کۆمەڵە وێنە", () => Tool.Open(() => new BatchWindow()), "⟳ پشکنینی نوێکردنەوە", () => _ = App.Me.Update(true));
             }), 12);
@@ -252,6 +254,8 @@ namespace Kopikar
             body.Add(Ui.Text("مێژوو", 18, true), 20); body.Add(Ui.Text("بە وشە یان ژمارە بگەڕێ", 13, false, Ui.Muted), 4); body.Add(search, 4); body.Add(past, 0); Past();
             body.Add(Ui.Text("ڤێرژن " + Updater.Mine, 12, false, Ui.Muted), 18);
         }
+
+        public void Find(string q) { search.Text = q; search.BringIntoView(); }
 
         void Past()
         {

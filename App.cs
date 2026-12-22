@@ -44,6 +44,7 @@ namespace Kopikar
             tray = new Forms.NotifyIcon { Icon = TrayIcon(), Text = "کۆپیکار", Visible = true };
             var menu = new Forms.ContextMenuStrip { RightToLeft = Forms.RightToLeft.Yes };
             menu.Items.Add("سکانی شاشە", null, (s, e) => Snip());
+            menu.Items.Add("فەرمان بە دەنگ", null, (s, e) => Voice());
             menu.Items.Add("کردنەوەی کۆپیکار", null, (s, e) => ShowMain());
             menu.Items.Add("داخستن", null, (s, e) => { Quitting = true; tray.Visible = false; Shutdown(); });
             tray.ContextMenuStrip = menu;
@@ -85,6 +86,9 @@ namespace Kopikar
         public void Show(GdiBitmap b) => _ = Result().Load(b);
         public void ShowText(string t) => Result().Load(t);
         public static void Translate(string t) { TranslateWindow w = null; Tool.Open(() => w = new TranslateWindow(t)); if (w == null && t != null) foreach (Window x in Current.Windows) if (x is TranslateWindow y) y.Set(t); }
+        public static void Voice() { bool open = false; foreach (Window x in Current.Windows) open |= x is VoiceWindow; var w = Tool.Open(() => new VoiceWindow()); if (open) w.Listen(); }
+        public void Find(string q) { ShowMain(); main.Find(q); }
+        public static string ClipText() { try { return Clipboard.GetText(); } catch (System.Runtime.InteropServices.COMException) { return ""; } }
         public static bool Ask(string s) => MessageBox.Show(s, "کۆپیکار", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No, MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign) == MessageBoxResult.Yes;
 
         bool updating;

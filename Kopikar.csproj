@@ -5,6 +5,8 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <LangVersion>latest</LangVersion>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
     <PlatformTarget>x64</PlatformTarget>
     <RootNamespace>Kopikar</RootNamespace>
     <AssemblyName>Kopikar</AssemblyName>
@@ -22,6 +24,8 @@
     <Reference Include="System.Web.Extensions" />
     <Reference Include="System.Printing" />
     <Reference Include="ReachFramework" />
+    <PackageReference Include="org.k2fsa.sherpa.onnx" Version="*" />
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
     <PackageReference Include="ZXing.Net" Version="0.16.9" />
     <Resource Include="icon.ico" />
     <None Include="tessdata\*" CopyToOutputDirectory="PreserveNewest" />

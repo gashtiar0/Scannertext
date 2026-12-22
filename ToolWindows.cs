@@ -34,11 +34,11 @@ namespace Kopikar
             else { SizeToContent = SizeToContent.Height; ResizeMode = ResizeMode.CanMinimize; Content = Body; }
         }
         static readonly Dictionary<Type, Tool> Opened = new Dictionary<Type, Tool>();
-        public static void Open<T>(Func<T> make) where T : Tool
+        public static T Open<T>(Func<T> make) where T : Tool
         {
             if (!Opened.TryGetValue(typeof(T), out var w)) { w = make(); Opened[typeof(T)] = w; w.Closed += (s, e) => Opened.Remove(typeof(T)); w.Show(); }
             if (w.WindowState == WindowState.Minimized) w.WindowState = WindowState.Normal;
-            w.Activate();
+            w.Activate(); return (T)w;
         }
         protected static TextBox Field(string text = "", bool lines = false) => new TextBox { Text = text, FontSize = 15, Padding = new Thickness(9, 7, 9, 7), BorderBrush = Ui.B("#B9CBC4"), AcceptsReturn = lines,
             TextWrapping = lines ? TextWrapping.Wrap : TextWrapping.NoWrap, VerticalScrollBarVisibility = lines ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled, Height = lines ? 130 : double.NaN };

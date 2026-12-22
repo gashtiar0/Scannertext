@@ -103,9 +103,27 @@ namespace Kopikar
             var bw = new BatchWindow(); bw.Show(); var job = bw.Go(Directory.GetFiles(folder)); Until(job); Check("batch", job.Result, "a.png", "First 111", "Second 222", "نەکرایەوە"); Shot(bw, "batch"); bw.Close();
             // marks
             var mw = new MarkWindow(Draw(Brushes.White, Brushes.Black, 30, "گۆڕینی شاشەی ئایفۆن", "نهێنی 123456")); mw.Show(); Wait(300); mw.Draw("arrow", new Point(20, 90), new Point(120, 40)); mw.Draw("box", new Point(130, 6), new Point(300, 50)); mw.Draw("cover", new Point(0, 62), new Point(200, 110)); Wait(200); Codes.Save(mw.Picture(), Path.Combine(dir, "marked.png")); Shot(mw, "mark"); mw.Close();
+            Voice(Check, log);
             // internet: reported, but an outage must not stop a build
             var tr = Task.Run(async () => await Translator.Run("The screen is broken", "ckb")); try { Until(tr); log.AppendLine("translate => " + tr.Result); } catch (Exception e) { log.AppendLine("translate failed " + e.GetBaseException().Message); }
             var up = Task.Run(async () => { var n = await Updater.Newest(); return n.Version + " " + new FileInfo(await Updater.Download(n)).Length; }); try { Until(up); log.AppendLine("update => " + up.Result + " mine " + Updater.Mine); } catch (Exception e) { log.AppendLine("update failed " + e.GetBaseException().Message); }
+        }
+
+        static void Voice(Checker Check, StringBuilder log)
+        {
+            string P(string t) { var c = Command.Parse(t); return c.Act + " [" + c.Name + "] " + c.Amount + (c.Others.Count > 0 ? " or " + string.Join(",", c.Others) : ""); }
+            foreach (var (say, want) in new[] { ("ئەحمەد بیست و پێنج هەزار قەرز", "Debt [ئەحمەد] 25000"), ("احمد بيستو پينج هزار قرز", "Debt [احمد] 25000"), ("ئەحمەد ٢٥هەزار قەرز", "Debt [ئەحمەد] 25000"), ("کاک شوان سەد و پەنجا هەزار قەرز", "Debt [کاک شوان] 150000"),
+                ("سەرکەوت دوو هەزار و پێنج سەد دینار قەرز", "Debt [سەرکەوت] 2500"), ("ئەحمەد بیست و پێنج قەرز", "Debt [ئەحمەد] 25000 or"), ("ڕێبوار سێ هەزار قەرز", "Debt [ڕێبوار] 3000 or 30000"), ("ڕێبوار سی هەزار قەرز", "Debt [ڕێبوار] 30000 or 3000"), ("هێمن هەزار و نیو قەرز", "Debt [هێمن] 1500"), ("هێمن دوو سەد و پەنجا هەزار قەرز", "Debt [هێمن] 250000"),
+                ("ئەحمەد دە هەزار دایەوە", "Paid [ئەحمەد] 10000"), ("ئەحمەد پەنجا هەزاری دا", "Paid [ئەحمەد] 50000"), ("یەک ملیۆن و دوو سەد هەزار قەرز بۆ کارزان", "Debt [کارزان] 1200000"), ("قەرزی ئەحمەد چەندە", "Balance [ئەحمەد]"), ("بارکۆد کەیس پێنج هەزار", "Label [کەیس] 5000"), ("کامێرا بکەرەوە", "Camera"), ("بنووسە سڵاو چۆنی", "Text [سڵاو چۆنی]"), ("سڵاو چۆنی باشی", "Text"), ("قەرزەکان", "Debts") })
+                Check("say " + say, P(say), want);
+            Debts.Add("ئەحمەد کەریم", 50000, ""); Debts.Add("ئاسۆ", 10000, ""); Debts.Add("ئاسۆ", 25000, "اسو"); Debts.Add("ئاسۆ", -5000, ""); Debts.Forget();
+            Check("debts kept", Debts.People.Count + " " + Debts.Exact("ئاسۆ").Total + " " + Debts.Match("احمد كريم")?.Name + " " + Debts.Match("اسو")?.Name + " " + (Debts.Match("نەناسراو") == null), "2 30000 ئەحمەد کەریم ئاسۆ True");
+            Check("message", Debts.Message(Debts.Exact("ئەحمەد کەریم")), "قەرزی نوێ: 50,000", "کۆی گشتی: 50,000");
+            var data = Path.Combine(Store.Dir, "debts.json"); var good = File.ReadAllText(data); File.WriteAllText(data, "{broken"); Debts.Forget(); Check("backup used", Debts.People.Count + " " + Debts.Broken, "2 True"); File.WriteAllText(data, good); Debts.Forget(); Debts.Broken = false;
+            Listener.Dir = Path.Combine(Path.GetTempPath(), "kopikar-voice"); double seen = 0; var get = Listener.Fetch(new Progress<double>(v => seen = v), System.Threading.CancellationToken.None); Until(get); if (get.IsFaulted) throw get.Exception; Wait(200); Check("model", Listener.Ready + " " + seen, "True 1");
+            var wav = Task.Run(() => Net.Http.GetByteArrayAsync("https://github.com/gashtiar0/Scannertext/releases/download/kopikar-voice-1/voice-test.wav")); Until(wav); var b = wav.Result; float[] sound = null; var rec = new Recorder(); rec.Done += a => sound = a; var chunk = new byte[1600]; for (int i = 44; i + 1600 <= b.Length && sound == null; i += 1600) { Array.Copy(b, i, chunk, 0, 1600); rec.Take(chunk, 1600); } if (sound == null) for (int i = 0; i < 40; i++) rec.Take(new byte[1600], 1600);
+            var w = Stopwatch.StartNew(); Listener.Warm(); log.AppendLine("voice model opens in " + w.ElapsedMilliseconds + "ms"); w.Restart(); var text = Listener.Hear(sound); log.AppendLine("heard " + sound.Length / 16000.0 + "s in " + w.ElapsedMilliseconds + "ms"); Check("hears Kurdish", text, "سەدەی بیستەم"); rec.Dispose();
+            var v1 = new VoiceWindow(); v1.Show(); Wait(400); v1.Understand("ئەحمەد کەریم سی هەزار قەرز"); Shot(v1, "voice"); v1.Close(); var d1 = new DebtWindow(); d1.Show(); Shot(d1, "debts"); d1.Close();
         }
 
         static void Wait(int ms) { var f = new DispatcherFrame(); var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) }; t.Tick += (s, e) => { t.Stop(); f.Continue = false; }; t.Start(); Dispatcher.PushFrame(f); }

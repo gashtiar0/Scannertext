@@ -13,21 +13,21 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build
         run: |
-          dotnet build Kopikar.csproj -c Release -o out -p:Version=1.1.${{ github.run_number }} 2>&1 | Tee-Object build.log
+          dotnet build Kopikar.csproj -c Release -o out -p:Version=1.2.${{ github.run_number }} 2>&1 | Tee-Object build.log
           if ($LASTEXITCODE) { exit 1 }
           foreach ($d in 'vcruntime140.dll','vcruntime140_1.dll','msvcp140.dll') { Copy-Item "$env:WINDIR\System32\$d" out }
           Remove-Item out\x86 -Recurse -Force -ErrorAction SilentlyContinue
       - name: Test on Windows
         run: |
           $p = Start-Process out\Kopikar.exe -ArgumentList '--selftest','shots' -PassThru
-          if (-not $p.WaitForExit(240000)) { $p.Kill(); 'timed out'; $late = 1 }
+          if (-not $p.WaitForExit(420000)) { $p.Kill(); 'timed out'; $late = 1 }
           Get-Content shots\log.txt -Encoding utf8 | Tee-Object build.log
           if ($late -or $p.ExitCode) { "exit $($p.ExitCode) late $late" | Tee-Object build.log -Append; exit 1 }
       - name: Installer
         run: |
           $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
-          & $iscc /Q "/DKopikarVersion=1.1.${{ github.run_number }}" setup.iss 2>&1 | Tee-Object build.log
+          & $iscc /Q "/DKopikarVersion=1.2.${{ github.run_number }}" setup.iss 2>&1 | Tee-Object build.log
           if ($LASTEXITCODE) { exit 1 }
           Start-Process .\KopikarSetup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait
           $exe = "$env:LOCALAPPDATA\Programs\Kopikar\Kopikar.exe"
@@ -52,6 +52,6 @@ jobs:
         run: |
           if (Test-Path shots) { cd shots; Remove-Item data -Recurse -Force -ErrorAction SilentlyContinue; git init -q -b kopikar-pc-shots; git add -A; git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm shots
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" kopikar-pc-shots; exit 0 }
-      - run: gh release create "kopikarpc-v1.1.${{ github.run_number }}" KopikarSetup.exe --latest=false --title "کۆپیکار بۆ کۆمپیوتەر v1.1.${{ github.run_number }}" --notes "Windows 10 / 11 (64-bit)" --target "$env:GITHUB_SHA"
+      - run: gh release create "kopikarpc-v1.2.${{ github.run_number }}" KopikarSetup.exe --latest=false --title "کۆپیکار بۆ کۆمپیوتەر v1.2.${{ github.run_number }}" --notes "Windows 10 / 11 (64-bit)" --target "$env:GITHUB_SHA"
         env:
           GH_TOKEN: ${{ github.token }}
