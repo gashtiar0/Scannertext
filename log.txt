@@ -1,0 +1,112 @@
+﻿models 201ms
+OK   text => گۆڕینی شاشەی ئایفۆن لە دوکانەکەمان | نرخی مۆبایلەکە پێنج سەد هەزار دینارە | Samsung Galaxy S24 Ultra 256GB
+text took 1461ms
+second time 184ms
+OK   one line 11 => ترخی مۆبایلەکە پێنع سەد هەزار دینارە
+OK   one line 24 => نرخی مۆبایلەکە پێنج سەد هەزار دینارە
+OK   one line 36 => نرخی مۆبایلەکە پێنچ سەد هەزار دینارە
+OK   one line 60 => نرخی مۆبایلەکە پێنج سەد هەزار دینارە
+OK   page => Invoice line number 111 | گۆڕینی شاشەی ئایفۆن لە دوکانەکەمان | Invoice line number 333 | گۆڕینی شاشەی ئایفۆن لە دوکانەکەمان | Invoice line number 555 | گۆڕینی شاشەی ئایفۆن لە دوکانەکەمان | Invoice line number 777 | گۆڕینی شاشەی ئایفۆن لە دوکانەکەمان | Invoice line number 999 | گۆڕینی شاشەی ئایفۆن لە دوکانەکەمان | Invoice line number 1221 | گۆرینی شاشەی ئایفۆن لە دوکانەکەمان
+OK   dark => هەموو ڕۆژێک کراوەین | Order number 88213
+OK   numbers => 25000 | 07501234567 | 356938035643809
+OK   qr => https://example.com/کوردی
+OK   ean13 => 5901234123457
+OK   code128 => IMEI-356938
+hotkey True
+OK   clipboard => گۆڕینی شاشەی ئایفۆن لە دوکانەکەمان | پەیوەندی 0750 123 4567
+OK   pins => *گۆڕینی شاشەی ئایفۆن لە دوکانەکەمان|نوێ|گۆڕینی شاشەی ئایفۆن لە دوکانەکەمان | پەیوەندی 0750 123 4567|0750 123 4567
+OK   amounts => 5000|45000|12.5
+OK   camera list => 5901234123457,SECOND #2
+OK   own number => 2000000000015 2000000000022 True
+OK   label => 2000000000015
+OK   label => ABC-77
+OK   label => گۆشی نوێ
+OK   print pages => 2 3
+OK   phone page => 2095<!DOCTYPE html><html lang=ckb dir=rtl><meta charset=utf-8><m
+OK   phone photo => نرخی مۆبایلەکە پێنج سەد هەزار دینارە
+OK   phone text => سڵاو 123
+OK   phone without key => 404
+OK   phone arrives => سڵاو 123
+OK   batch => [a.png] | First 111 |  | [b.png] | Second 222 |  | [c.png] | نەکرایەوە |  | 
+OK   say ئەحمەد بیست و پێنج هەزار قەرز => Debt [ئەحمەد] 25000 or 70000
+OK   say احمد بيستو پينج هزار قرز => Debt [احمد] 25000 or 70000
+OK   say ئەحمەد ٢٥هەزار قەرز => Debt [ئەحمەد] 25000
+OK   say کاک شوان سەد و پەنجا هەزار قەرز => Debt [کاک شوان] 150000 or 105000
+OK   say سەرکەوت دوو هەزار و پێنج سەد دینار قەرز => Debt [سەرکەوت] 2500 or 7000
+OK   say ئەحمەد بیست و پێنج قەرز => Debt [ئەحمەد] 25000 or 70000,25
+OK   say ڕێبوار سێ هەزار قەرز => Debt [ڕێبوار] 3000 or 30000
+OK   say ڕێبوار سی هەزار قەرز => Debt [ڕێبوار] 30000 or 3000
+OK   say هێمن هەزار و نیو قەرز => Debt [هێمن] 1500
+OK   say هێمن دوو سەد و پەنجا هەزار قەرز => Debt [هێمن] 250000 or 205000
+OK   say ئەحمەد دە هەزار دایەوە => Paid [ئەحمەد] 10000
+OK   say ئەحمەد پەنجا هەزاری دا => Paid [ئەحمەد] 50000 or 5000
+OK   say یەک ملیۆن و دوو سەد هەزار قەرز بۆ کارزان => Debt [کارزان] 1200000
+OK   say قەرزی ئەحمەد چەندە => Balance [ئەحمەد] 0
+OK   say بارکۆد کەیس پێنج هەزار => Label [کەیس] 5000 or 50000
+OK   say کامێرا بکەرەوە => Camera [] 0
+OK   say بنووسە سڵاو چۆنی => Text [سڵاو چۆنی] 0
+OK   say سڵاو چۆنی باشی => Text [] 0
+OK   say قەرزەکان => Debts [] 0
+OK   debts kept => 2 30000 ئەحمەد کەریم ئاسۆ True
+OK   message => سڵاو بەڕێز ئەحمەد کەریم
+قەرزی نوێ: 50,000 دینار
+قەرزی پێشوو: 0 دینار
+کۆی گشتی: 50,000 دینار
+OK   backup used => 2 True
+OK   model => True 1
+voice model opens in 906ms
+heard 3.15s in 730ms
+OK   hears Kurdish => توێژی نەوەی سەدەی بیستەم ئەوەی نیشانداوە
+OK   do یوتیوب بکەرەوە => کردنەوەی YouTube 0.99
+OK   do یوتیوب بکەوە => کردنەوەی YouTube 0.99
+OK   do يوتوب بكەرەوه => کردنەوەی YouTube 0.99
+OK   do واتساپ بکەرەوە => کردنەوەی WhatsApp 0.99
+OK   do ئێکسڵ بکەرەوە => کردنەوەی Excel 0.99
+OK   do لە یوتیوب بگەڕێ بۆ قورئانی پیرۆز => گەڕان لە YouTube: قورئانی پیرۆز 0.95
+OK   do سێرچی نرخی ئایفۆن بکە => گەڕان لە Google: نرخی ئایفۆن 0.95
+OK   do لە یوتیوب سیرچی گۆرانی کوردی بکە => گەڕان لە YouTube: گۆرانی کوردی 0.95
+OK   do دایبخە => داخستن 1.00
+OK   do ئەوە قەپات بکە => داخستن 1.00
+OK   do تابەکە دابخە => داخستنی تاب 1.00
+OK   do پەنجەرەکە دابخە => داخستنی پەنجەرە 1.00
+OK   do یوتیوب دابخە => داخستنی YouTube 0.99
+OK   do بڕۆ خوارەوە => خوارەوە 1.00
+OK   do برۆ خوارەوە => خوارەوە 0.98
+OK   do بڕۆ سەرەوە => سەرەوە 1.00
+OK   do بگەڕێوە => گەڕانەوە 1.00
+OK   do دەنگ بەرز بکە => دەنگ بەرزتر 1.00
+OK   do دەنگ نزم بکە => دەنگ نزمتر 1.00
+OK   do بیوەستێنە => وەستان / لێدان 1.00
+OK   do تابی نوێ => تابی نوێ 1.00
+OK   do ژمارەکان => ژمارەکان 1.00
+OK   do بنووسە سڵاو چۆنی => نووسین: سڵاو چۆنی 1.00
+OK   do کۆپی بکە => کۆپی 1.00
+OK   do پەیست بکە => پەیست 1.00
+OK   do سەیڤ بکە => پاشەکەوت 1.00
+OK   do کۆمپیوتەرەکە بکوژێنەوە => کوژاندنەوەی کۆمپیوتەر (ask) 1.00
+OK   do ئەحمەد بیست هەزار قەرز => دوکان: ئەحمەد بیست هەزار قەرز 0.84
+OK   do کامێرا بکەرەوە => دوکان: کامێرا بکەرەوە 0.84
+OK   do گوێ مەگرە => وەستانی گوێگرتن 1.00
+OK   chat سڵاو چۆنی باشی کاکە => ignored 0.48
+OK   chat ئەو مۆبایلە بە چەندە => ignored 0.45
+OK   chat شاشەکەی شکاوە و باتریشی خراپە => ignored 0.48
+OK   chat سبەی وەرەوە بۆ وەرگرتنەوەی => ignored 0.48
+OK   chat نرخەکەی گرانە کاکە گیان => ignored 0.46
+OK   chat دوێنێ لە بازاڕ بووم لەگەڵ هاوڕێکانم => ignored 0.35
+OK   name => یوتیوب بکەرەوە|دایبخە|True
+OK   numbers => 12 23 7 0
+OK   yes no => True True False
+OK   learned => کردنەوەی YouTube 1.00
+OK   sentences => 2
+front: note.txt - Notepad
+OK   typed and saved => سڵاو چۆنی
+buttons found 14 in 197ms
+OK   sees buttons => True
+OK   marks => True
+marks 14
+OK   marks gone => False
+OK   click by number 2 => True
+OK   grid gone => False
+OK   closed => True
+translate => شاشەکە شکاوە
+update => 1.3.45 16531104 mine 1.3.47
