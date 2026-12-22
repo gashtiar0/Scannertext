@@ -43,9 +43,11 @@ jobs:
           $t = (($lines | Select-String 'error' | Select-Object -Unique -First 25) + ($lines | Select-Object -Last 25) + (Get-Content shots\log.txt -Encoding utf8 -ErrorAction SilentlyContinue)) -join "`n"
           $t = $t.Substring(0, [Math]::Min(6000, $t.Length)).Replace('%','%25').Replace("`r",'').Replace("`n",'%0A')
           Write-Output "::notice title=Log::$t"
-      - uses: actions/upload-artifact@v4
+      - name: Keep test pictures
         if: always()
-        with: { name: shots, path: shots, if-no-files-found: ignore }
+        run: |
+          if (Test-Path shots) { cd shots; Remove-Item data -Recurse -Force -ErrorAction SilentlyContinue; git init -q -b kopikar-pc-shots; git add -A; git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm shots
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" kopikar-pc-shots; exit 0 }
       - run: gh release create "kopikarpc-v1.0.${{ github.run_number }}" KopikarSetup.exe --latest=false --title "کۆپیکار بۆ کۆمپیوتەر v1.0.${{ github.run_number }}" --notes "Windows 10 / 11 (64-bit)" --target "$env:GITHUB_SHA"
         env:
           GH_TOKEN: ${{ github.token }}

@@ -30,11 +30,14 @@ namespace Kopikar
             }
             try
             {
+                System.Threading.SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
                 App.Me = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 var w = Stopwatch.StartNew(); Reader.Warm(); log.AppendLine("models " + w.ElapsedMilliseconds + "ms"); w.Restart();
                 using (var b = Draw(Brushes.White, Brushes.Black, 16, "گۆڕینی شاشەی ئایفۆن لە دوکانەکەمان", "نرخی مۆبایلەکە پێنج سەد هەزار دینارە", "Samsung Galaxy S24 Ultra 256GB"))
                     Check("text", Reader.Read(b, "text", "auto"), "دوکانەکەمان", "Samsung Galaxy S24 Ultra 256GB");
-                log.AppendLine("text took " + w.ElapsedMilliseconds + "ms");
+                log.AppendLine("text took " + w.ElapsedMilliseconds + "ms"); w.Restart();
+                using (var b = Draw(Brushes.White, Brushes.Black, 16, "گۆڕینی شاشەی ئایفۆن لە دوکانەکەمان", "نرخی مۆبایلەکە پێنج سەد هەزار دینارە", "Samsung Galaxy S24 Ultra 256GB")) Reader.Read(b, "text", "auto");
+                log.AppendLine("second time " + w.ElapsedMilliseconds + "ms");
                 using (var b = Draw(Ui.B("#1E1E1E"), Brushes.White, 14, "هەموو ڕۆژێک کراوەین", "Order number 88213"))
                     Check("dark", Reader.Read(b, "text", "auto"), "88213");
                 using (var b = Draw(Brushes.White, Brushes.Black, 16, "Price 25,000 IQD", "0750 123 4567", "IMEI: 356938035643809"))
