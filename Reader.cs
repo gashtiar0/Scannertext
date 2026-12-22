@@ -38,22 +38,19 @@ namespace Kopikar
                 var parts = new List<string>();
                 if (mode == "all" || mode == "code") parts.AddRange(Codes(picture));
                 if (mode == "code") return string.Join("\r\n", parts);
-                using (var big = Enlarge(picture))
-                using (var pix = ToPix(big))
-                {
-                    if (mode == "num") parts.AddRange(Numbers(pix));
-                    else parts.AddRange(Text(pix, lang, sure));
-                }
+                double k = Math.Max(1, Math.Min(3, Math.Sqrt(14e6 / ((double)picture.Width * picture.Height))));
+                if (mode == "num") using (var pix = Enlarge(picture, k)) parts.AddRange(Numbers(pix));
+                else parts.AddRange(Best(picture, k, lang, sure));
                 return string.Join("\r\n", parts);
             }
         }
 
         /// Screen letters are small; the models want them about three times larger.
-        static Bitmap Enlarge(Bitmap b)
+        static Pix Enlarge(Bitmap b, double k)
         {
-            double k = Math.Max(1, Math.Min(3, Math.Sqrt(14e6 / ((double)b.Width * b.Height))));
             int pad = 24, w = (int)(b.Width * k), h = (int)(b.Height * k);
-            var o = new Bitmap(w + pad * 2, h + pad * 2, PixelFormat.Format24bppRgb);
+            using (var o = new Bitmap(w + pad * 2, h + pad * 2, PixelFormat.Format24bppRgb))
+            {
             using (var g = Graphics.FromImage(o))
             {
                 g.Clear(b.GetPixel(0, 0));
@@ -62,7 +59,8 @@ namespace Kopikar
                 g.DrawImage(b, new Rectangle(pad, pad, w, h));
             }
             o.SetResolution(300, 300);
-            return o;
+            return ToPix(o);
+            }
         }
 
         static Pix ToPix(Bitmap b)
@@ -70,10 +68,24 @@ namespace Kopikar
             using (var m = new MemoryStream()) { b.Save(m, ImageFormat.Bmp); return Pix.LoadFromMemory(m.ToArray()); }
         }
 
-        static List<Line> Lines(Pix pix, string lang)
+        /// Large letters read better smaller, and a single line better as one block, so a weak reading is tried again.
+        static IEnumerable<string> Best(Bitmap b, double k, string lang, float sure)
+        {
+            List<Line> best = null; double top = -1;
+            foreach (var (scale, how) in new[] { (k, PageSegMode.Auto), (k / 2, PageSegMode.Auto), (k / 2, PageSegMode.SingleBlock), (k, PageSegMode.SingleBlock) })
+            {
+                List<Line> now; using (var pix = Enlarge(b, scale)) now = Text(pix, lang, sure, how);
+                double letters = now.Sum(l => l.Text.Count(char.IsLetterOrDigit)), score = now.Sum(l => Math.Max(0, l.Conf - 50) * l.Text.Count(char.IsLetterOrDigit));
+                if (score > top) { top = score; best = now; }
+                if (letters > 0 && now.Sum(l => l.Conf * l.Text.Count(char.IsLetterOrDigit)) / letters >= 82 || sure > 60) break;
+            }
+            return best.Select(l => l.Text);
+        }
+
+        static List<Line> Lines(Pix pix, string lang, PageSegMode how = PageSegMode.Auto)
         {
             var list = new List<Line>();
-            using (var page = Engine(lang).Process(pix, PageSegMode.Auto))
+            using (var page = Engine(lang).Process(pix, how))
             using (var it = page.GetIterator())
             {
                 it.Begin();
@@ -87,13 +99,13 @@ namespace Kopikar
             return list;
         }
 
-        static IEnumerable<string> Text(Pix pix, string lang, float sure)
+        static List<Line> Text(Pix pix, string lang, float sure, PageSegMode how)
         {
-            var lines = Lines(pix, lang == "en" ? "eng" : "Arabic");
+            var lines = Lines(pix, lang == "en" ? "eng" : "Arabic", how);
             if (lang != "en") Reread(pix, lines, "eng", l => TextTools.MostlyLatin(l.Text), 0);
             if (lang == "ku" || lang == "auto" && lines.Any(l => TextTools.LooksKurdish(l.Text)))
                 Reread(pix, lines, "ckb", l => TextTools.Latin(l.Text) <= 2, 10);
-            return lines.Where(l => l.Conf >= sure && TextTools.HasContent(l.Text)).Select(l => l.Text);
+            return lines.Where(l => l.Conf >= sure && TextTools.HasContent(l.Text)).ToList();
         }
 
         /// The model made for a line's language reads it again; the better reading is kept.

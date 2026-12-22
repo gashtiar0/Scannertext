@@ -233,7 +233,7 @@ namespace Kopikar
         {
             double u = h * Mm; var g = new Grid { Width = w * Mm, Height = u, Background = Brushes.White, FlowDirection = FlowDirection.LeftToRight };
             var p = new DockPanel { Margin = new Thickness(w * Mm * .07, u * .05, w * Mm * .07, u * .05) }; g.Children.Add(p);
-            void Line(string s, double size, bool bold, Dock d) { if (string.IsNullOrWhiteSpace(s)) return; var t = new TextBlock { Text = s, FontFamily = Ui.Font, FontSize = u * size, FontWeight = bold ? FontWeights.Bold : FontWeights.Normal, Foreground = Brushes.Black, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }; DockPanel.SetDock(t, d); p.Children.Add(t); }
+            void Line(string s, double size, bool bold, Dock d) { if (string.IsNullOrWhiteSpace(s)) return; var t = new TextBlock { Text = s, FontFamily = Ui.Font, FontSize = u * size, FontWeight = bold ? FontWeights.Bold : FontWeights.Normal, Foreground = Brushes.Black, FlowDirection = s.Any(c => c >= '\u0600' && c <= '\u06FF') ? FlowDirection.RightToLeft : FlowDirection.LeftToRight, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }; DockPanel.SetDock(t, d); p.Children.Add(t); }
             Line(name, .13, true, Dock.Top); Line(price, .15, true, Dock.Bottom); if (!qr) Line(code, .1, false, Dock.Bottom);
             var s1 = Shape(code, qr ? BarcodeFormat.QR_CODE : Ean(code) ? BarcodeFormat.EAN_13 : BarcodeFormat.CODE_128); s1.Margin = new Thickness(0, u * .02, 0, u * .02); p.Children.Add(s1); return g;
         }
