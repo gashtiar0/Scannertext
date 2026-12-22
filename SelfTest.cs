@@ -51,13 +51,55 @@ namespace Kopikar
                 var r = new ResultWindow(); r.Show();
                 r.Load(Draw(Brushes.White, Brushes.Black, 18, "گۆڕینی شاشەی ئایفۆن لە دوکانەکەمان", "پەیوەندی 0750 123 4567")); Wait(6000); Shot(r, "result");
                 var area = System.Windows.Forms.SystemInformation.VirtualScreen;
-                var s = new SnipWindow(Draw(Brushes.White, Brushes.Black, 40, "تاقیکردنەوەی شاشە", "5901234123457"), area); s.Show(); s.Mark(new Rect(60, 40, 420, 160)); Shot(s, "snip");
+                var s = new SnipWindow(Draw(Brushes.White, Brushes.Black, 40, "تاقیکردنەوەی شاشە", "5901234123457"), area, c => { }); s.Show(); s.Mark(new Rect(60, 40, 420, 160)); Shot(s, "snip");
                 var u = new Bubble(); u.Show(); Shot(u, "bubble"); log.AppendLine("hotkey " + Bubble.HotKeyOk);
-                Check("clipboard", Clipboard.GetText(), "دوکانەکەمان");
+                Check("clipboard", Clipboard.GetText(), "دوکانەکەمان"); s.Close(); r.Close();
+                More(Check, log);
             }
             catch (Exception e) { bad++; log.AppendLine("CRASH " + e); }
             File.WriteAllText(Path.Combine(dir, "log.txt"), log.ToString(), Encoding.UTF8);
             return bad;
+        }
+
+        static void Until(Task t) { var f = new DispatcherFrame(); t.ContinueWith(x => f.Continue = false); if (!t.IsCompleted) Dispatcher.PushFrame(f); }
+
+        delegate void Checker(string name, string got, params string[] want);
+        static void More(Checker Check, StringBuilder log)
+        {
+            // history: search order and pins
+            var h = Store.History(); h[1].Pin = true; Store.SaveHistory(h); Store.Remember("نوێ"); Check("pins", string.Join("|", Store.History().Select(x => (x.Pin ? "*" : "") + x.Text)), "*", "نوێ");
+            // sums
+            Check("amounts", string.Join("|", Money.Amounts("کەیس 5,000\r\nشاشە ٤٥٬٠٠٠\r\n0750 123 4567\r\n22/12/2026\r\nSN 88213-4471\r\n12.5")), "5000|45000|12.5");
+            var sum = new SumWindow("5,000\n45,000\n12,500"); sum.Show(); Shot(sum, "sum"); sum.Close();
+            // camera pipeline, fed with pictures as if from a webcam
+            Store.Set("many", "1"); Store.Set("mode", "all"); var cam = new CameraWindow(); cam.Show(); Wait(300);
+            void Feed(GdiBitmap what, int times) { using (what) using (var f = new GdiBitmap(1280, 720)) { using (var g = System.Drawing.Graphics.FromImage(f)) { g.Clear(System.Drawing.Color.White); g.DrawImageUnscaled(what, (1280 - what.Width) / 2, (720 - what.Height) / 2); } for (int i = 0; i < times; i++) { cam.Frame(f); Wait(300); } } }
+            Feed(Code(ZXing.BarcodeFormat.EAN_13, "5901234123457", 380, 160), 8); Feed(Code(ZXing.BarcodeFormat.QR_CODE, "SECOND", 260, 260), 8); Shot(cam, "camera");
+            Check("camera list", Basket.All().Replace("\r\n", ",") + " #" + Basket.Items.Count, "5901234123457,SECOND #2"); cam.Close();
+            var lw = new ListWindow(); lw.Show(); Shot(lw, "list"); lw.Close();
+            // own barcodes must be readable again
+            string a = Codes.Next(), b = Codes.Next(); Check("own number", a + " " + b + " " + (Codes.Ean(a) && a != b), "True");
+            foreach (var (code, qr) in new[] { (a, false), ("ABC-77", false), ("گۆشی نوێ", true) })
+                using (var m = new MemoryStream()) { var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(Codes.Picture(Codes.Label(code, qr, "کەیسی ئایفۆن", "5,000", 40, 30), 3))); e.Save(m); using (var g = new GdiBitmap(m)) Check("label", Reader.Read(g, "code", "auto"), code); }
+            Check("print pages", Codes.Pages(() => Codes.Label(a, false, "x", "1", 70, 37.125), 3, 25).Pages.Count + " " + Codes.Pages(() => Codes.Label(a, false, "x", "1", 40, 30), 0, 3).Pages.Count, "2 3");
+            var cw = new CodeWindow(); cw.Show(); cw.Fill(a, "کەیسی ئایفۆن", "5,000 دینار"); Shot(cw, "code"); cw.Close();
+            // phone page over real network calls
+            Reader.Warm(); var pw = new PhoneWindow(); pw.Show(); Shot(pw, "phone"); var url = pw.Server.Url; string page = null, sent = null, wrong = null, words = null;
+            byte[] photo; using (var d = Draw(Brushes.White, Brushes.Black, 24, "نرخی مۆبایلەکە پێنج سەد هەزار دینارە")) using (var m = new MemoryStream()) { d.Save(m, System.Drawing.Imaging.ImageFormat.Jpeg); photo = m.ToArray(); }
+            Until(Task.Run(async () =>
+            {
+                page = await Net.Http.GetStringAsync(url); sent = await (await Net.Http.PostAsync(url + "/photo", new System.Net.Http.ByteArrayContent(photo))).Content.ReadAsStringAsync();
+                words = await (await Net.Http.PostAsync(url + "/text", new System.Net.Http.StringContent("سڵاو 123"))).Content.ReadAsStringAsync(); wrong = ((int)(await Net.Http.GetAsync(url.Substring(0, url.LastIndexOf('/')) + "/nokey")).StatusCode).ToString();
+            }));
+            Check("phone page", page.Length + page.Substring(0, 60), "ckb"); Check("phone photo", sent, "دینارە"); Check("phone text", words, "سڵاو 123"); Check("phone without key", wrong, "404"); Wait(500); Check("phone arrives", Clipboard.GetText(), "سڵاو 123"); pw.Close();
+            // many pictures
+            var folder = Path.Combine(dir, "data", "many"); Directory.CreateDirectory(folder); using (var d = Draw(Brushes.White, Brushes.Black, 24, "First 111")) d.Save(Path.Combine(folder, "a.png")); using (var d = Draw(Brushes.White, Brushes.Black, 24, "Second 222")) d.Save(Path.Combine(folder, "b.png")); File.WriteAllText(Path.Combine(folder, "c.png"), "broken");
+            var bw = new BatchWindow(); bw.Show(); var job = bw.Go(Directory.GetFiles(folder)); Until(job); Check("batch", job.Result, "a.png", "First 111", "Second 222", "نەکرایەوە"); Shot(bw, "batch"); bw.Close();
+            // marks
+            var mw = new MarkWindow(Draw(Brushes.White, Brushes.Black, 30, "گۆڕینی شاشەی ئایفۆن", "نهێنی 123456")); mw.Show(); Wait(300); mw.Draw("arrow", new Point(20, 90), new Point(120, 40)); mw.Draw("box", new Point(130, 6), new Point(300, 50)); mw.Draw("cover", new Point(0, 62), new Point(200, 110)); Wait(200); Codes.Save(mw.Picture(), Path.Combine(dir, "marked.png")); Shot(mw, "mark"); mw.Close();
+            // internet: reported, but an outage must not stop a build
+            var tr = Task.Run(async () => await Translator.Run("The screen is broken", "ckb")); try { Until(tr); log.AppendLine("translate => " + tr.Result); } catch (Exception e) { log.AppendLine("translate failed " + e.GetBaseException().Message); }
+            var up = Task.Run(async () => { var n = await Updater.Newest(); return n.Version + " " + new FileInfo(await Updater.Download(n)).Length; }); try { Until(up); log.AppendLine("update => " + up.Result + " mine " + Updater.Mine); } catch (Exception e) { log.AppendLine("update failed " + e.GetBaseException().Message); }
         }
 
         static void Wait(int ms) { var f = new DispatcherFrame(); var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) }; t.Tick += (s, e) => { t.Stop(); f.Continue = false; }; t.Start(); Dispatcher.PushFrame(f); }

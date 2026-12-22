@@ -31,7 +31,7 @@ namespace Kopikar
         public static void Warm() { lock (Gate) { Engine("Arabic"); Engine("ckb"); Engine("eng"); } }
 
         /// mode: all, num, code or text. lang: auto, ku, ar or en.
-        public static string Read(Bitmap picture, string mode, string lang)
+        public static string Read(Bitmap picture, string mode, string lang, float sure = 35)
         {
             lock (Gate)
             {
@@ -42,7 +42,7 @@ namespace Kopikar
                 using (var pix = ToPix(big))
                 {
                     if (mode == "num") parts.AddRange(Numbers(pix));
-                    else parts.AddRange(Text(pix, lang));
+                    else parts.AddRange(Text(pix, lang, sure));
                 }
                 return string.Join("\r\n", parts);
             }
@@ -87,13 +87,13 @@ namespace Kopikar
             return list;
         }
 
-        static IEnumerable<string> Text(Pix pix, string lang)
+        static IEnumerable<string> Text(Pix pix, string lang, float sure)
         {
             var lines = Lines(pix, lang == "en" ? "eng" : "Arabic");
             if (lang != "en") Reread(pix, lines, "eng", l => TextTools.MostlyLatin(l.Text), 0);
             if (lang == "ku" || lang == "auto" && lines.Any(l => TextTools.LooksKurdish(l.Text)))
                 Reread(pix, lines, "ckb", l => TextTools.Latin(l.Text) <= 2, 10);
-            return lines.Where(l => l.Conf >= 35 && TextTools.HasContent(l.Text)).Select(l => l.Text);
+            return lines.Where(l => l.Conf >= sure && TextTools.HasContent(l.Text)).Select(l => l.Text);
         }
 
         /// The model made for a line's language reads it again; the better reading is kept.
@@ -121,6 +121,9 @@ namespace Kopikar
             var n = From("eng", c => c >= '0' && c <= '9');
             return n.Count > 0 ? n : From("ckb", c => c >= '\u0660' && c <= '\u0669' || c >= '\u06F0' && c <= '\u06F9');
         }
+
+        /// One pass, for camera pictures.
+        public static List<string> QuickCodes(Bitmap b) => Decode(b);
 
         static IEnumerable<string> Codes(Bitmap b)
         {

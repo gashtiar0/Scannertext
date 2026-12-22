@@ -69,7 +69,7 @@ namespace Kopikar
         readonly Border hint;
         Point from; bool down;
 
-        public SnipWindow(GdiBitmap shot, System.Drawing.Rectangle area)
+        public SnipWindow(GdiBitmap shot, System.Drawing.Rectangle area, Action<GdiBitmap> take)
         {
             this.shot = shot;
             scale = area.Width / SystemParameters.VirtualScreenWidth;
@@ -95,7 +95,7 @@ namespace Kopikar
                 if (r.Width < 6 || r.Height < 6) { Mark(new Rect()); hint.Visibility = Visibility.Visible; return; }
                 var cut = Cut(r);
                 Close();
-                App.Me.Show(cut);
+                take(cut);
             };
             Loaded += (s, e) => { Activate(); Focus(); };
             Closed += (s, e) => { shot.Dispose(); App.Me.SnipDone(); };
@@ -131,6 +131,7 @@ namespace Kopikar
             Padding = new Thickness(10), BorderThickness = new Thickness(0), Background = Ui.Paper, Foreground = Ui.Ink };
         readonly TextBlock status = Ui.Text("", 13, false, Ui.Muted);
         readonly StackPanel options = new StackPanel(), extra = new StackPanel();
+        readonly Button mark;
         GdiBitmap picture;
         int turn;
 
@@ -142,6 +143,7 @@ namespace Kopikar
             p.Children.Add(status); p.Add(box, 8);
             p.Add(Ui.Row(Ui.Button("کۆپی", true, () => { if (box.Text.Trim().Length > 0) Copy("کۆپی کرا ✓"); }), Ui.Button("سکانی تر", false, () => App.Me.Snip()),
                 Ui.Button("گەڕان", false, () => { if (box.Text.Trim().Length > 0) App.Open("https://www.google.com/search?q=" + Uri.EscapeDataString(box.Text.Trim())); })), 10);
+            p.Add(Ui.Row(Ui.Button("وەرگێڕان", false, () => App.Translate(box.Text), 13), Ui.Button("کۆی ژمارەکان", false, () => new SumWindow(box.Text).Show(), 13), mark = Ui.Button("نیشانەکردن", false, () => { if (picture != null) new MarkWindow(picture.Clone(new System.Drawing.Rectangle(0, 0, picture.Width, picture.Height), PixelFormat.Format24bppRgb)).Show(); }, 13)), 8);
             p.Add(extra, 0); p.Add(options, 0);
             Content = p; DrawOptions();
             box.TextChanged += (s, e) => { box.FlowDirection = Rtl(box.Text) ? FlowDirection.RightToLeft : FlowDirection.LeftToRight; DrawExtra(); };
@@ -169,7 +171,10 @@ namespace Kopikar
             if (phone != null) extra.Add(Ui.Button("واتساپ بۆ " + "\u2066+" + phone + "\u2069", false, () => App.Open("https://wa.me/" + phone)), 8);
         }
 
-        public Task Load(GdiBitmap b) { picture?.Dispose(); picture = b; return Read(); }
+        public Task Load(GdiBitmap b) { picture?.Dispose(); picture = b; mark.Visibility = options.Visibility = Visibility.Visible; return Read(); }
+        /// Text that is already read, sent from the phone.
+        public void Load(string text) { picture?.Dispose(); picture = null; turn++; mark.Visibility = options.Visibility = Visibility.Collapsed; box.Text = text; Done(); }
+        void Done() { Copy("خوێنرایەوە و کۆپی کرا ✓  ئێستا Ctrl + V دابگرە"); if (Basket.On) { Basket.Add(box.Text); status.Text += "  ·  لیست: " + Basket.Items.Count; } Ui.Beep(); }
 
         async Task Read()
         {
@@ -183,7 +188,7 @@ namespace Kopikar
             box.Text = text ?? "";
             if (text == null) status.Text = "هەڵەیەک ڕوویدا، دووبارە هەوڵ بدەوە";
             else if (text.Length == 0) status.Text = mode == "num" ? "هیچ ژمارەیەک نەدۆزرایەوە" : mode == "code" ? "هیچ بارکۆدێک نەدۆزرایەوە" : "هیچ نەدۆزرایەوە، چوارگۆشەکە گەورەتر بکە";
-            else { Copy("خوێنرایەوە و کۆپی کرا ✓  ئێستا Ctrl + V دابگرە"); Ui.Beep(); }
+            else Done();
         }
     }
 
@@ -191,15 +196,19 @@ namespace Kopikar
     {
         readonly StackPanel body = new StackPanel { Margin = new Thickness(22) };
 
+        readonly TextBox search = new TextBox { FontSize = 15, Padding = new Thickness(9, 7, 9, 7), BorderBrush = Ui.B("#B9CBC4") };
+        readonly StackPanel past = new StackPanel();
+
         public MainWindow()
         {
+            search.TextChanged += (s, e) => Past();
             Title = "کۆپیکار"; Width = 520; Height = Math.Min(760, SystemParameters.WorkArea.Height - 20); MinWidth = 440; MinHeight = 420; Background = Ui.Paper; FontFamily = Ui.Font; FlowDirection = FlowDirection.RightToLeft;
             WindowStartupLocation = WindowStartupLocation.CenterScreen; Icon = App.IconSource(); AllowDrop = true;
             Content = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             Drop += (s, e) => { if (e.Data.GetData(DataFormats.FileDrop) is string[] f && f.Length > 0) App.Me.ShowFile(f[0]); };
             Closing += (s, e) => { if (!App.Quitting) { e.Cancel = true; Hide(); } };
             IsVisibleChanged += (s, e) => { if (IsVisible) Draw(); };
-            Activated += (s, e) => Draw();
+            Activated += (s, e) => { if (!search.IsKeyboardFocused) Draw(); };
         }
 
         Border Box(Action<StackPanel> fill) { var p = new StackPanel(); fill(p); return new Border { Background = Ui.Card, CornerRadius = new CornerRadius(14), Padding = new Thickness(16), Child = p }; }
@@ -226,26 +235,41 @@ namespace Kopikar
             }), 14);
             body.Add(Box(p =>
             {
+                void R(double top, string a, Action x, string b, Action y) => p.Add(Ui.Row(Ui.Button(a, false, x), Ui.Button(b, false, y)), top);
+                R(0, "📷 سکانی کامێرا", () => Tool.Open(() => new CameraWindow()), "📱 مۆبایل بۆ کۆمپیوتەر", () => Tool.Open(() => new PhoneWindow()));
+                R(8, "🧾 لیستی سکان", () => Tool.Open(() => new ListWindow()), "🏷 دروستکردنی بارکۆد", () => Tool.Open(() => new CodeWindow()));
+                R(8, "✏ نیشانەکردنی شاشە", () => App.Me.Snip(true), "🌍 وەرگێڕان", () => App.Translate(null));
+                R(8, "🖼 کۆمەڵە وێنە", () => Tool.Open(() => new BatchWindow()), "⟳ پشکنینی نوێکردنەوە", () => _ = App.Me.Update(true));
+            }), 12);
+            body.Add(Box(p =>
+            {
                 p.Children.Add(Check("دوگمەی سەوزی سەر شاشە", Store.On("bubble"), v => { Store.Set("bubble", v ? "1" : "0"); App.Me.UpdateBubble(); }));
                 p.Add(Check("دەنگی توت توت", Store.On("beep"), v => { Store.Set("beep", v ? "1" : "0"); Ui.Beep(); }), 10);
                 p.Add(Check("هەڵگرتنی مێژووی کۆپی", Store.On("keep"), v => Store.Set("keep", v ? "1" : "0")), 10);
+                p.Add(Check("خۆی بۆ ڤێرژنی نوێ بگەڕێت", Store.On("update"), v => Store.Set("update", v ? "1" : "0")), 10);
                 p.Add(Check("لەگەڵ Windows بکرێتەوە", Store.Startup, v => Store.Startup = v), 10);
             }), 12);
-            var h = Store.History();
-            body.Add(Ui.Text("مێژوو", 18, true), 20);
-            if (h.Count == 0) body.Add(Ui.Text("ئەوەی سکانی بکەیت لێرە دەمێنێتەوە.", 14, false, Ui.Muted), 6);
-            foreach (var t in h.Take(50))
-                body.Add(Box(p =>
+            body.Add(Ui.Text("مێژوو", 18, true), 20); body.Add(Ui.Text("بە وشە یان ژمارە بگەڕێ", 13, false, Ui.Muted), 4); body.Add(search, 4); body.Add(past, 0); Past();
+            body.Add(Ui.Text("ڤێرژن " + Updater.Mine, 12, false, Ui.Muted), 18);
+        }
+
+        void Past()
+        {
+            past.Children.Clear();
+            var all = Store.History(); var q = TextTools.LatinDigits(search.Text.Trim());
+            var h = all.Where(x => q.Length == 0 || TextTools.LatinDigits(x.Text).IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+            if (h.Count == 0) past.Add(Ui.Text(all.Count == 0 ? "ئەوەی سکانی بکەیت لێرە دەمێنێتەوە." : "هیچ نەدۆزرایەوە.", 14, false, Ui.Muted), 8);
+            void Change(Action<System.Collections.Generic.List<Store.Past>> f) { var n = Store.History(); f(n); Store.SaveHistory(n); Past(); }
+            foreach (var t in h.OrderByDescending(x => x.Pin).Take(60))
+                past.Add(Box(p =>
                 {
-                    var x = Ui.Text(t.Length > 220 ? t.Substring(0, 220) + "…" : t, 14); x.MaxHeight = 66; x.TextTrimming = TextTrimming.CharacterEllipsis;
+                    var x = Ui.Text((t.Pin ? "📌 " : "") + (t.Text.Length > 220 ? t.Text.Substring(0, 220) + "…" : t.Text), 14); x.MaxHeight = 66; x.TextTrimming = TextTrimming.CharacterEllipsis;
                     p.Children.Add(x);
-                    var c = Ui.Button("کۆپی", false, () => { }, 13); c.Click += (s, e) => c.Content = Ui.Copy(t) ? "کۆپی کرا ✓" : "کۆپی نەکرا";
-                    p.Add(Ui.Row(c, Ui.Button("سڕینەوە", false, () => { var n = Store.History(); n.Remove(t); Store.SaveHistory(n); Draw(); }, 13)), 8);
+                    var c = Ui.Button("کۆپی", false, () => { }, 13); c.Click += (s, e) => c.Content = Ui.Copy(t.Text) ? "کۆپی کرا ✓" : "کۆپی نەکرا";
+                    p.Add(Ui.Row(c, Ui.Button(t.Pin ? "لابردنی جێگیر" : "جێگیرکردن", false, () => Change(n => { foreach (var y in n.Where(y => y.Text == t.Text)) y.Pin = !t.Pin; }), 13),
+                        Ui.Button("سڕینەوە", false, () => Change(n => n.RemoveAll(y => y.Text == t.Text)), 13)), 8);
                 }), 8);
-            if (h.Count > 0) body.Add(Ui.Button("سڕینەوەی هەموو مێژوو", false, () =>
-            {
-                if (MessageBox.Show(this, "هەموو مێژووەکە بسڕدرێتەوە؟ ناگەڕێتەوە.", "کۆپیکار", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No, MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign) == MessageBoxResult.Yes) { Store.SaveHistory(new string[0]); Draw(); }
-            }), 14);
+            if (all.Any(x => !x.Pin)) past.Add(Ui.Button("سڕینەوەی مێژوو (جێگیرەکان دەمێننەوە)", false, () => { if (App.Ask("هەموو مێژووەکە بسڕدرێتەوە جگە لە جێگیرکراوەکان؟ ناگەڕێتەوە.")) Change(n => n.RemoveAll(y => !y.Pin)); }), 14);
         }
     }
 }

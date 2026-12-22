@@ -84,6 +84,14 @@ namespace Kopikar
             return false;
         }
 
+        public static bool CopyPicture(System.Windows.Media.Imaging.BitmapSource b)
+        {
+            for (int i = 0; i < 8; i++)
+                try { Clipboard.SetImage(b); return true; }
+                catch (System.Runtime.InteropServices.COMException) { System.Threading.Thread.Sleep(40); }
+            return false;
+        }
+
         static SoundPlayer player;
         /// The double "toot toot" of a shop scanner.
         public static void Beep()

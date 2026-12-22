@@ -33,20 +33,22 @@ namespace Kopikar
             catch (IOException) { }
         }
 
-        public static List<string> History()
+        public sealed class Past { public string Text; public bool Pin; }
+        /// A line starting with * is pinned.
+        public static List<Past> History()
         {
-            try { return File.ReadAllLines(HistoryFile).Where(l => l.Length > 0).Select(l => Encoding.UTF8.GetString(Convert.FromBase64String(l))).ToList(); }
-            catch (Exception e) when (e is IOException || e is FormatException) { return new List<string>(); }
+            try { return File.ReadAllLines(HistoryFile).Where(l => l.Length > 1).Select(l => new Past { Pin = l[0] == '*', Text = Encoding.UTF8.GetString(Convert.FromBase64String(l.TrimStart('*'))) }).ToList(); }
+            catch (Exception e) when (e is IOException || e is FormatException) { return new List<Past>(); }
         }
-        public static void SaveHistory(IEnumerable<string> h)
+        public static void SaveHistory(IEnumerable<Past> h)
         {
-            try { Directory.CreateDirectory(Dir); File.WriteAllLines(HistoryFile, h.Take(200).Select(t => Convert.ToBase64String(Encoding.UTF8.GetBytes(t)))); }
+            try { Directory.CreateDirectory(Dir); File.WriteAllLines(HistoryFile, h.Where(p => p.Pin).Concat(h.Where(p => !p.Pin).Take(500)).Select(p => (p.Pin ? "*" : "") + Convert.ToBase64String(Encoding.UTF8.GetBytes(p.Text)))); }
             catch (IOException) { }
         }
         public static void Remember(string t)
         {
             if (!On("keep")) return;
-            var h = History(); h.Remove(t); h.Insert(0, t); SaveHistory(h);
+            var h = History(); var old = h.FirstOrDefault(p => p.Text == t); if (old != null) h.Remove(old); h.Insert(0, new Past { Text = t, Pin = old?.Pin == true }); SaveHistory(h);
         }
 
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";

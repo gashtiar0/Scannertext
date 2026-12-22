@@ -50,6 +50,7 @@ namespace Kopikar
             tray.MouseClick += (s, e) => { if (e.Button == Forms.MouseButtons.Left) ShowMain(); };
             bubble = new Bubble(); bubble.Show(); UpdateBubble();
             if (!quiet) ShowMain();
+            if (Store.On("update") && (!long.TryParse(Store.Get("checked", "0"), out var at) || DateTime.UtcNow.Ticks - at > TimeSpan.FromHours(20).Ticks)) { var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) }; t.Tick += (s, e) => { t.Stop(); _ = Update(false); }; t.Start(); }
             Task.Run(() => { try { Reader.Warm(); } catch (Exception e) { Log(e); } });
         }
 
@@ -60,7 +61,7 @@ namespace Kopikar
         /// Kept alive when hidden, because it also owns the keyboard shortcut.
         public void UpdateBubble() { bubble.Visibility = Store.On("bubble") ? Visibility.Visible : Visibility.Hidden; }
 
-        public async void Snip()
+        public async void Snip(bool draw = false)
         {
             if (snip != null) return;
             bool wasMain = main != null && main.IsVisible;
@@ -74,16 +75,34 @@ namespace Kopikar
                 var area = Forms.SystemInformation.VirtualScreen;
                 var b = new GdiBitmap(area.Width, area.Height, PixelFormat.Format24bppRgb);
                 using (var g = System.Drawing.Graphics.FromImage(b)) g.CopyFromScreen(area.Location, System.Drawing.Point.Empty, area.Size);
-                snip = new SnipWindow(b, area); snip.Show();
+                snip = new SnipWindow(b, area, draw ? (Action<GdiBitmap>)(c => { new MarkWindow(c).Show(); }) : c => Show(c)); snip.Show();
             }
             catch (Exception e) { Log(e); SnipDone(); }
         }
         public void SnipDone() { snip = null; UpdateBubble(); }
 
-        public void Show(GdiBitmap b)
+        ResultWindow Result() { if (result == null) { result = new ResultWindow(); result.Closed += (s, e) => result = null; result.Show(); } return result; }
+        public void Show(GdiBitmap b) => _ = Result().Load(b);
+        public void ShowText(string t) => Result().Load(t);
+        public static void Translate(string t) { TranslateWindow w = null; Tool.Open(() => w = new TranslateWindow(t)); if (w == null && t != null) foreach (Window x in Current.Windows) if (x is TranslateWindow y) y.Set(t); }
+        public static bool Ask(string s) => MessageBox.Show(s, "کۆپیکار", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No, MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign) == MessageBoxResult.Yes;
+
+        bool updating;
+        public async Task Update(bool asked)
         {
-            if (result == null) { result = new ResultWindow(); result.Closed += (s, e) => result = null; result.Show(); }
-            result.Load(b);
+            if (updating) return; updating = true;
+            try
+            {
+                var r = await Updater.Newest(); Store.Set("checked", DateTime.UtcNow.Ticks.ToString());
+                if (r == null || r.Version <= Updater.Mine) { if (asked) Say("کۆتا ڤێرژنت هەیە: " + Updater.Mine); return; }
+                if (!Ask("ڤێرژنی نوێ هەیە: " + r.Version + "\nئێستا دایبمەزرێنم؟ کۆپیکار دادەخرێت و خۆی دەکرێتەوە.")) return;
+                tray.ShowBalloonTip(4000, "کۆپیکار", "ڤێرژنی نوێ دادەبەزێت…", Forms.ToolTipIcon.Info);
+                var f = await Updater.Download(r);
+                Process.Start(new ProcessStartInfo(f, "/SILENT /SUPPRESSMSGBOXES /relaunch=1") { UseShellExecute = true });
+                Quitting = true; tray.Visible = false; Shutdown();
+            }
+            catch (Exception e) { Log(e); if (asked) Say("نوێ نەکرایەوە. ئینتەرنێت بپشکنە و دووبارە هەوڵ بدەوە."); }
+            finally { updating = false; }
         }
 
         public void PickFile()

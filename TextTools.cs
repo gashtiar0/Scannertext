@@ -34,6 +34,12 @@ namespace Kopikar
         public static string Clean(string s) => Regex.Replace(s ?? "", "[\u200E\u200F\u202A-\u202E\u2066-\u2069]", "").Trim();
         public static int Latin(string s) => s.Count(c => c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z');
         public static bool MostlyLatin(string s) => Latin(s) > s.Count(c => c >= '\u0600' && c <= '\u06FF' && char.IsLetter(c));
+        /// Mostly the same words, as with two camera pictures of one page.
+        public static bool Similar(string a, string b)
+        {
+            var x = new HashSet<string>(Regex.Split(a.Trim(), @"\s+")); var y = new HashSet<string>(Regex.Split(b.Trim(), @"\s+"));
+            int small = System.Math.Min(x.Count, y.Count); x.IntersectWith(y); return x.Count * 2 >= small;
+        }
         public static bool HasContent(string s) => s.Count(char.IsLetterOrDigit) >= 2;
 
         /// Prices without thousand marks; spaced phone and IMEI numbers in one piece.
