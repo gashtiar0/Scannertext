@@ -79,7 +79,7 @@ namespace Kopikar
             }
             catch (Exception e) { Log(e); SnipDone(); }
         }
-        public void SnipDone() { snip = null; UpdateBubble(); }
+        public void SnipDone() { snip = null; if (bubble != null) UpdateBubble(); }
 
         ResultWindow Result() { if (result == null) { result = new ResultWindow(); result.Closed += (s, e) => result = null; result.Show(); } return result; }
         public void Show(GdiBitmap b) => _ = Result().Load(b);

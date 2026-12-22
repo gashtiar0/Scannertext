@@ -27,7 +27,9 @@ namespace Kopikar
             {
                 bool ok = want.All(got.Contains); if (!ok) bad++;
                 log.AppendLine((ok ? "OK   " : "FAIL ") + name + " => " + got.Replace("\r\n", " | "));
+                File.WriteAllText(Path.Combine(dir, "log.txt"), log.ToString(), Encoding.UTF8);
             }
+            AppDomain.CurrentDomain.UnhandledException += (x, e) => { log.AppendLine("CRASH " + e.ExceptionObject); File.WriteAllText(Path.Combine(dir, "log.txt"), log.ToString(), Encoding.UTF8); };
             try
             {
                 System.Threading.SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
