@@ -77,6 +77,14 @@ final class Codes {
         } catch (ReaderException | RuntimeException e) { return new Result[0]; }
     }
 
+    /** The middle w by h part of a grayscale image. */
+    static byte[] crop(byte[] in, int iw, int ih, int w, int h) {
+        byte[] out = new byte[w * h];
+        int x = (iw - w) / 2, y = (ih - h) / 2;
+        for (int r = 0; r < h; r++) System.arraycopy(in, (y + r) * iw + x, out, r * w, w);
+        return out;
+    }
+
     /** Turns a grayscale image clockwise by 0, 90, 180 or 270 degrees. */
     static byte[] rotate(byte[] in, int w, int h, int deg) {
         byte[] out = new byte[w * h];

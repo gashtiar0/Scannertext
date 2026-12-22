@@ -2,8 +2,13 @@ package krd.kopikar.app;
 
 import android.accessibilityservice.AccessibilityButtonController;
 import android.accessibilityservice.AccessibilityService;
+import android.Manifest;
 import android.annotation.SuppressLint;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
@@ -13,17 +18,13 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.Display;
 import android.view.Gravity;
-import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
-import android.widget.FrameLayout;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.List;
@@ -44,8 +45,13 @@ public class CopyService extends AccessibilityService {
                 new AccessibilityButtonController.AccessibilityButtonCallback() {
                     @Override public void onClicked(AccessibilityButtonController c) { start(); }
                 });
+        registerReceiver(screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF));
         updateBubble();
     }
+
+    private final BroadcastReceiver screenOff = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { closeLive(); }
+    };
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) { }
     @Override public void onInterrupt() { }
@@ -54,6 +60,9 @@ public class CopyService extends AccessibilityService {
     @Override public void onDestroy() { shutdown(); super.onDestroy(); }
 
     private void shutdown() {
+        if (instance == null) return;
+        unregisterReceiver(screenOff);
+        if (overlay instanceof LiveView) ((LiveView) overlay).release();
         instance = null;
         main.removeCallbacksAndMessages(null);
         overlay = remove(overlay);
@@ -221,44 +230,57 @@ public class CopyService extends AccessibilityService {
         v.requestFocus();
     }
 
-    private void menu() {
+    /** The button turns into the live camera square, in its own place and without leaving the open app. */
+    void live() {
         if (busy || overlay != null) return;
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { cameraScreen(); return; }
+        int bx = Store.prefs(this).getInt("bx", 0), by = Store.prefs(this).getInt("by", Ui.dp(this, 260));
         bubble = remove(bubble);
-        FrameLayout back = new FrameLayout(this) {
-            @Override public boolean dispatchKeyEvent(KeyEvent e) {
-                if (e.getKeyCode() != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(e);
-                if (e.getAction() == KeyEvent.ACTION_UP) closeMenu();
-                return true;
+        WindowManager.LayoutParams p = params(Ui.dp(this, LiveView.WIDTH + 16), -2,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
+                        | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        p.gravity = Gravity.TOP | Gravity.LEFT;
+        p.x = bx;
+        p.y = by;
+        LiveView v = new LiveView(this, new LiveView.Host() {
+            @Override public void close() { closeLive(); }
+            @Override public void failed() { closeLive(); cameraScreen(); }
+            @Override public void move(int dx, int dy) {
+                p.x += dx;
+                p.y += dy;
+                if (overlay != null) { keepInside(p, overlay); wm.updateViewLayout(overlay, p); }
             }
-        };
-        back.setBackgroundColor(0x66000000);
-        back.setOnClickListener(v -> closeMenu());
-        LinearLayout p = Ui.column(this);
-        int m = Ui.dp(this, 14);
-        p.setPadding(m, m, m, m);
-        p.setBackground(Ui.round(this, Ui.CARD, 20));
-        p.setClickable(true);
-        TextView screen = Ui.button(this, "سکانی شاشە", true, () -> { closeMenu(); if (Store.auto(this)) scan(true); else start(); });
-        TextView cam = Ui.button(this, "سکانی کامێرا", true, this::camera);
-        for (TextView t : new TextView[]{screen, cam}) { t.setMinHeight(Ui.dp(this, 76)); t.setTextSize(18); }
-        p.addView(Ui.row(this, screen, cam), new LinearLayout.LayoutParams(-1, -2));
-        Ui.add(p, Ui.modes(this, () -> { closeMenu(); menu(); }), 12);
-        Ui.add(p, Ui.text(this, "زمانی نووسین", 14, Ui.MUTED, false), 14);
-        Ui.add(p, Ui.languages(this, () -> { closeMenu(); menu(); }), 6);
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
-        lp.setMargins(m, m, m, Ui.dp(this, 56));
-        back.addView(p, lp);
-        back.setFocusableInTouchMode(true);
-        wm.addView(back, params(-1, -1, WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN));
-        overlay = back;
-        back.requestFocus();
+            @Override public Runnable screen() { return () -> { if (Store.auto(CopyService.this)) scan(true); else start(); }; }
+        });
+        // The square grows and shrinks with its result; keep it on the screen.
+        v.addOnLayoutChangeListener((w, l, t, r, b, ol, ot, or, ob) -> main.post(() -> {
+            int x = p.x, y = p.y;
+            if (overlay != w) return;
+            keepInside(p, w);
+            if (x != p.x || y != p.y) wm.updateViewLayout(w, p);
+        }));
+        v.measure(View.MeasureSpec.makeMeasureSpec(p.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
+        keepInside(p, v);
+        wm.addView(v, p);
+        overlay = v;
     }
 
-    private void closeMenu() { overlay = remove(overlay); updateBubble(); }
+    private void keepInside(WindowManager.LayoutParams p, View v) {
+        int w = v.getWidth() > 0 ? v.getWidth() : v.getMeasuredWidth(), h = v.getHeight() > 0 ? v.getHeight() : v.getMeasuredHeight();
+        p.x = Math.max(0, Math.min(p.x, getResources().getDisplayMetrics().widthPixels - w));
+        p.y = Math.max(0, Math.min(p.y, getResources().getDisplayMetrics().heightPixels - h));
+    }
 
-    private void camera() {
-        closeMenu();
-        startActivity(new Intent(this, CameraActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    private void closeLive() {
+        if (!(overlay instanceof LiveView)) return;
+        ((LiveView) overlay).release();
+        overlay = remove(overlay);
+        updateBubble();
+    }
+
+    private void cameraScreen() {
+        startActivity(new Intent(this, CameraActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
     }
 
     private WindowManager.LayoutParams params(int w, int h, int flags) {
@@ -301,7 +323,7 @@ public class CopyService extends AccessibilityService {
                             wm.updateViewLayout(view, p);
                             Store.prefs(CopyService.this).edit().putInt("bx", p.x).putInt("by", p.y).apply();
                         } else if (e.getEventTime() - e.getDownTime() > 500) main.post(CopyService.this::start);
-                        else main.post(CopyService.this::menu);
+                        else main.post(CopyService.this::live);
                         break;
                     default: break;
                 }
