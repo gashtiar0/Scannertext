@@ -137,13 +137,13 @@ namespace Kopikar
             var list = Debts.People.Where(p => q.Length == 0 || Kurdish.Fold(p.Name).Contains(q)).OrderByDescending(p => p.Total).ToList(); if (list.Count == 0) rows.Add(Ui.Text("هیچ نییە. بڵێ: «ئەحمەد بیست و پێنج هەزار قەرز»", 14, false, Ui.Muted), 8);
             foreach (var p in list.Take(200))
             {
-                var s = new StackPanel(); var top = new DockPanel(); var sum = Ui.Text(Money.Show(p.Total), 18, true, p.Total > 0 ? Ui.B("#B42318") : Ui.Brand); DockPanel.SetDock(sum, Dock.Left); top.Children.Add(sum); top.Children.Add(Ui.Text(p.Name, 17, true)); s.Children.Add(top);
+                var s = new StackPanel(); var top = new DockPanel(); var sum = Ui.Text(Money.Show(p.Total), 18, true, p.Total > 0 ? Ui.B("#B42318") : Ui.Brand); DockPanel.SetDock(sum, Dock.Right); top.Children.Add(sum); top.Children.Add(Ui.Text(p.Name, 17, true)); s.Children.Add(top);
                 foreach (var e in p.Entries.AsEnumerable().Reverse().Take(4))
                 {
-                    var l = new DockPanel(); var x = Ui.Button("✕", false, () => { if (!App.Ask("«" + Money.Show(e.Amount) + "» ی " + p.Name + " بسڕدرێتەوە؟")) return; int i = p.Entries.IndexOf(e); p.Entries.Remove(e); try { Debts.Save(); } catch (Exception ex) { App.Log(ex); p.Entries.Insert(i, e); } Draw(); }, 11); x.MinHeight = 22; x.Padding = new Thickness(7, 0, 7, 2); x.ToolTip = "سڕینەوە"; DockPanel.SetDock(x, Dock.Left); l.Children.Add(x);
+                    var l = new DockPanel(); var x = Ui.Button("✕", false, () => { if (!App.Ask("«" + Money.Show(e.Amount) + "» ی " + p.Name + " بسڕدرێتەوە؟")) return; int i = p.Entries.IndexOf(e); p.Entries.Remove(e); try { Debts.Save(); } catch (Exception ex) { App.Log(ex); p.Entries.Insert(i, e); } Draw(); }, 11); x.MinHeight = 22; x.Padding = new Thickness(7, 0, 7, 2); x.ToolTip = "سڕینەوە"; DockPanel.SetDock(x, Dock.Right); l.Children.Add(x);
                     l.Children.Add(Ui.Text((e.Amount > 0 ? "قەرز " : "گەڕایەوە ") + Money.Show(Math.Abs(e.Amount)) + "   ·   " + e.At, 13, false, Ui.Muted)); s.Add(l, 4);
                 }
-                var phone = Field(p.Phone); phone.FlowDirection = FlowDirection.LeftToRight; phone.ToolTip = "ژمارەی واتساپ"; phone.LostFocus += (a, b) => Keep(p, phone.Text); s.Add(Ui.Row(phone, Ui.Button("ناردن بە واتساپ", false, () => { Keep(p, phone.Text); Send(p); }, 13)), 8);
+                var phone = Field(p.Phone); phone.FlowDirection = FlowDirection.LeftToRight; phone.ToolTip = "ژمارەی واتساپ"; phone.LostFocus += (a, b) => Keep(p, phone.Text); s.Add(Ui.Text("ژمارەی واتساپ", 12, false, Ui.Muted), 8); s.Add(Ui.Row(phone, Ui.Button("ناردن بە واتساپ", false, () => { Keep(p, phone.Text); Send(p); }, 13)), 3);
                 rows.Add(new Border { Background = Ui.Card, CornerRadius = new CornerRadius(12), Padding = new Thickness(14), Child = s }, 8);
             }
         }
