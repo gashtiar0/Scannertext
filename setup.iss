@@ -1,7 +1,7 @@
 ﻿[Setup]
 AppId={{7C1E5B0A-3B52-4E0D-9C55-6A3F0D6B7E21}
 AppName=کۆپیکار
-AppVersion={#Ver}
+AppVersion={#KopikarVersion}
 AppPublisher=Dubra
 DefaultDirName={localappdata}\Programs\Kopikar
 DisableProgramGroupPage=yes

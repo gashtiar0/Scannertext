@@ -27,7 +27,7 @@ jobs:
         run: |
           $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
-          & $iscc /Q "/DVer=1.0.${{ github.run_number }}" setup.iss 2>&1 | Tee-Object build.log
+          & $iscc /Q "/DKopikarVersion=1.0.${{ github.run_number }}" setup.iss 2>&1 | Tee-Object build.log
           if ($LASTEXITCODE) { exit 1 }
           Start-Process .\KopikarSetup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait
           $exe = "$env:LOCALAPPDATA\Programs\Kopikar\Kopikar.exe"
@@ -40,7 +40,7 @@ jobs:
         if: always()
         run: |
           $lines = Get-Content build.log -Encoding utf8 -ErrorAction SilentlyContinue
-          $t = (($lines | Select-String 'error' | Select-Object -Unique -First 25) + ($lines | Select-Object -Last 25) + (Get-Content shots\log.txt -Encoding utf8 -ErrorAction SilentlyContinue)) -join "`n"
+          $t = (@($lines | Select-String 'error' | Select-Object -Unique -First 25 | ForEach-Object { "$_" }) + @($lines | Select-Object -Last 25) + @(Get-Content shots\log.txt -Encoding utf8 -ErrorAction SilentlyContinue)) -join "`n"
           $t = $t.Substring(0, [Math]::Min(6000, $t.Length)).Replace('%','%25').Replace("`r",'').Replace("`n",'%0A')
           Write-Output "::notice title=Log::$t"
       - name: Keep test pictures
