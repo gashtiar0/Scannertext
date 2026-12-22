@@ -9,6 +9,7 @@ using System.Runtime.InteropServices;
 using Tesseract;
 using ZXing;
 using TRect = Tesseract.Rect;
+using ImageFormat = System.Drawing.Imaging.ImageFormat;
 
 namespace Kopikar
 {

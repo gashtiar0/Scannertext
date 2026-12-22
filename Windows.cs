@@ -12,6 +12,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using GdiBitmap = System.Drawing.Bitmap;
+using PixelFormat = System.Drawing.Imaging.PixelFormat;
 
 namespace Kopikar
 {
@@ -156,8 +157,8 @@ namespace Kopikar
         void DrawOptions()
         {
             options.Children.Clear();
-            options.Add(Ui.Modes(() => { DrawOptions(); Read(); }), 8);
-            options.Add(Ui.Langs(() => { DrawOptions(); Read(); }), 8);
+            options.Add(Ui.Modes(() => { DrawOptions(); _ = Read(); }), 8);
+            options.Add(Ui.Langs(() => { DrawOptions(); _ = Read(); }), 8);
         }
 
         void DrawExtra()
