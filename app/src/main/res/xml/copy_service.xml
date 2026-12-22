@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<accessibility-service xmlns:tools="http://schemas.android.com/tools" xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/service_desc"
+    android:settingsActivity="krd.kopikar.app.MainActivity"
+    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows|flagRequestAccessibilityButton|flagReportViewIds"
+    android:canRetrieveWindowContent="true"
+    tools:ignore="UnusedAttribute" android:canTakeScreenshot="true"
+    android:notificationTimeout="500" />
