@@ -70,6 +70,14 @@ final class Ui {
         return row(c, v);
     }
 
+    /** Automatic, or the user does it by hand. Shared by the screen and camera scanners. */
+    static LinearLayout modes(Context c, Runnable changed) {
+        return choices(c, new String[]{"خۆکار", "خۆم دەیکەم"}, Store.auto(c) ? 0 : 1, n -> {
+            Store.set(c, "auto", n == 0);
+            changed.run();
+        });
+    }
+
     static final String[] LANG_NAMES = {"خۆکار", "کوردی", "عەرەبی", "English"}, LANGS = {"auto", "ku", "ar", "en"};
 
     static LinearLayout languages(Context c, Runnable changed) {

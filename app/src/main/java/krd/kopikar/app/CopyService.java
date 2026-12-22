@@ -23,6 +23,7 @@ import android.view.accessibility.AccessibilityWindowInfo;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.List;
@@ -80,8 +81,15 @@ public class CopyService extends AccessibilityService {
     @SuppressWarnings("deprecation")
     private void closePanelsLegacy() { sendBroadcast(new Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS)); }
 
+    /** Boxes appear at once and the user picks. */
     void start() {
         if (busy || overlay != null) return;
+        List<Item> items = screenText();
+        if (items.isEmpty() && Build.VERSION.SDK_INT >= 30) scan(false);
+        else show(items, false);
+    }
+
+    private List<Item> screenText() {
         List<Item> items = new ArrayList<>();
         for (AccessibilityWindowInfo w : getWindows()) {
             if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
@@ -92,8 +100,7 @@ public class CopyService extends AccessibilityService {
             AccessibilityNodeInfo root = getRootInActiveWindow();
             if (root != null) collect(root, items, 0);
         }
-        if (items.isEmpty() && Build.VERSION.SDK_INT >= 30) ocr();
-        else show(items, false);
+        return items;
     }
 
     private void collect(AccessibilityNodeInfo n, List<Item> out, int depth) {
@@ -118,8 +125,10 @@ public class CopyService extends AccessibilityService {
 
     // ---- reading pictures ----
 
-    private void ocr() {
+    /** Everything on the screen: app text, codes, and text inside pictures. */
+    private void scan(boolean openResult) {
         if (Build.VERSION.SDK_INT < 30) {
+            if (openResult) { openText(screenText()); return; }
             toast("بۆ ئەمە ئەندرۆید 11 یان نوێتر پێویستە. وێنەی شاشە بگرە و لە ناو ئەپەکە بیکەرەوە.");
             return;
         }
@@ -127,11 +136,33 @@ public class CopyService extends AccessibilityService {
         overlay = remove(overlay);
         bubble = remove(bubble);
         // Give the system time to redraw without our own windows.
-        main.postDelayed(this::shoot, 450);
+        main.postDelayed(() -> shoot(openResult), 450);
     }
 
-    private void shoot() {
+    private void openText(List<Item> items) {
+        StringBuilder b = new StringBuilder();
+        for (Item i : items) b.append(b.length() > 0 ? "\n" : "").append(i.text);
+        if (b.length() == 0) { fail("هیچ نووسین یان بارکۆدێک نەدۆزرایەوە"); return; }
+        updateBubble();
+        startActivity(new Intent(this, EditorActivity.class).putExtra(Intent.EXTRA_TEXT, b.toString())
+                .putExtra("note", "هەموو شاشەکە خوێنرایەوە. ئەوەی ناتەوێت بیسڕەوە، یان کۆپی دابگرە.")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
+    /** Adds picture text only where the app itself gave no text. */
+    private static List<Item> merge(List<Item> own, List<Item> read) {
+        List<Item> out = new ArrayList<>(own);
+        for (Item r : read) {
+            boolean covered = false;
+            for (Item o : own) covered |= o.box.contains(r.box.centerX(), r.box.centerY());
+            if (!covered) out.add(r);
+        }
+        return out;
+    }
+
+    private void shoot(boolean openResult) {
         if (Build.VERSION.SDK_INT < 30) return;
+        List<Item> own = screenText();
         takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
             @Override public void onSuccess(ScreenshotResult r) {
                 Bitmap soft = null;
@@ -144,13 +175,17 @@ public class CopyService extends AccessibilityService {
                 final Bitmap img = soft;
                 new Thread(() -> {
                     List<Item> found = null;
-                    try { found = Codes.find(img); found.addAll(Ocr.read(CopyService.this, img)); }
+                    try {
+                        found = Codes.find(img);
+                        found.addAll(merge(own, Ocr.read(CopyService.this, img)));
+                    }
                     catch (Exception | UnsatisfiedLinkError e) { android.util.Log.e("Kopikar", "ocr", e); }
                     final List<Item> res = found;
                     main.post(() -> {
                         if (instance == null) return;
                         busy = false;
                         if (res == null) fail("خوێندنەوەی وێنە سەرکەوتوو نەبوو");
+                        else if (openResult) openText(res);
                         else show(res, true);
                     });
                 }).start();
@@ -174,7 +209,7 @@ public class CopyService extends AccessibilityService {
                 startActivity(new Intent(CopyService.this, EditorActivity.class)
                         .putExtra(Intent.EXTRA_TEXT, s).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             }
-            @Override public void ocr() { CopyService.this.ocr(); }
+            @Override public void ocr() { scan(false); }
         });
         WindowManager.LayoutParams p = params(-1, -1,
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
@@ -203,11 +238,11 @@ public class CopyService extends AccessibilityService {
         p.setPadding(m, m, m, m);
         p.setBackground(Ui.round(this, Ui.CARD, 20));
         p.setClickable(true);
-        p.addView(Ui.text(this, "چی بکەم؟", 19, Ui.INK, true));
-        Ui.add(p, Ui.button(this, "کۆپیکردنی نووسینی شاشە", true, () -> { closeMenu(); start(); }), 12);
-        Ui.add(p, Ui.button(this, "سکانی شاشە (نووسین و بارکۆد)", false, () -> { closeMenu(); ocr(); }), 8);
-        Ui.add(p, Ui.button(this, "سکانی خۆکار بە کامێرا", false, () -> camera(true)), 8);
-        Ui.add(p, Ui.button(this, "وێنە بگرە و سکانی بکە", false, () -> camera(false)), 8);
+        TextView screen = Ui.button(this, "سکانی شاشە", true, () -> { closeMenu(); if (Store.auto(this)) scan(true); else start(); });
+        TextView cam = Ui.button(this, "سکانی کامێرا", true, this::camera);
+        for (TextView t : new TextView[]{screen, cam}) { t.setMinHeight(Ui.dp(this, 76)); t.setTextSize(18); }
+        p.addView(Ui.row(this, screen, cam), new LinearLayout.LayoutParams(-1, -2));
+        Ui.add(p, Ui.modes(this, () -> { closeMenu(); menu(); }), 12);
         Ui.add(p, Ui.text(this, "زمانی نووسین", 14, Ui.MUTED, false), 14);
         Ui.add(p, Ui.languages(this, () -> { closeMenu(); menu(); }), 6);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
@@ -221,9 +256,9 @@ public class CopyService extends AccessibilityService {
 
     private void closeMenu() { overlay = remove(overlay); updateBubble(); }
 
-    private void camera(boolean auto) {
+    private void camera() {
         closeMenu();
-        startActivity(new Intent(this, CameraActivity.class).putExtra("auto", auto).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        startActivity(new Intent(this, CameraActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
     private WindowManager.LayoutParams params(int w, int h, int flags) {

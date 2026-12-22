@@ -11,6 +11,7 @@ import android.hardware.Camera;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.text.TextUtils;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
@@ -28,8 +29,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 
 /**
- * Camera scanner. Automatic mode watches the live picture for codes and clear text;
- * photo mode reads only the picture the user takes.
+ * Camera scanner that stays open. Automatic mode reads whatever comes in front of it;
+ * in manual mode only the picture the user takes is read. Results show in the panel.
  * Uses the older Camera API on purpose: no extra libraries, and it works on every phone.
  */
 @SuppressWarnings("deprecation")
@@ -43,12 +44,15 @@ public class CameraActivity extends Activity implements SurfaceHolder.Callback {
     private boolean auto, torch, surfaceReady, asked;
     private volatile boolean codeBusy, textBusy, done;
     private String lastCode;
+    private String result, note;
+    private long codeAt;
     private ExecutorService codes, texts;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        auto = b != null ? b.getBoolean("auto") : getIntent().getBooleanExtra("auto", true);
+        auto = Store.auto(this);
+        if (b != null) { result = b.getString("result"); note = b.getString("note"); }
         asked = b != null;
         codes = Executors.newSingleThreadExecutor();
         texts = Executors.newSingleThreadExecutor();
@@ -68,18 +72,29 @@ public class CameraActivity extends Activity implements SurfaceHolder.Callback {
         draw();
     }
 
-    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putBoolean("auto", auto); }
+    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putString("result", result); b.putString("note", note); }
 
     private void draw() {
         panel.removeAllViews();
-        status = Ui.text(this, auto ? "کامێراکە بگرە سەر نووسین یان بارکۆد، خۆی دەیخوێنێتەوە" : "کامێراکە ڕێک بگرە و «وێنە بگرە» دابگرە", 15, Ui.INK, false);
+        status = Ui.text(this, note != null ? note : auto ? "کامێراکە بگرە سەر نووسین یان بارکۆد، خۆی دەیخوێنێتەوە"
+                : "کامێراکە ڕێک بگرە و «سکان بکە» دابگرە", 14, Ui.MUTED, false);
         panel.addView(status);
-        Ui.add(panel, Ui.choices(this, new String[]{"خۆکار", "بە وێنە"}, auto ? 0 : 1, n -> { auto = n == 0; draw(); }), 10);
+        if (result != null) {
+            String now = result;
+            TextView t = Ui.text(this, now, 17, Ui.INK, true);
+            t.setMaxLines(4);
+            t.setEllipsize(TextUtils.TruncateAt.END);
+            Ui.add(panel, t, 4);
+            Ui.add(panel, Ui.row(this, Ui.button(this, "کۆپی", true, () -> Store.copy(this, now)),
+                    Ui.button(this, "دەستکاری", false, () -> startActivity(new Intent(this, EditorActivity.class).putExtra(Intent.EXTRA_TEXT, now))),
+                    Ui.button(this, "پاککردنەوە", false, () -> { result = null; note = null; draw(); })), 8);
+        }
+        Ui.add(panel, Ui.modes(this, () -> { auto = Store.auto(this); draw(); }), 10);
         Ui.add(panel, Ui.languages(this, this::draw), 8);
         TextView light = Ui.button(this, torch ? "لایت بکوژێنەوە" : "لایت", false, this::light);
         TextView close = Ui.button(this, "داخستن", false, this::finish);
         Ui.add(panel, auto ? Ui.row(this, light, close)
-                : Ui.row(this, Ui.button(this, "وێنە بگرە", true, this::shoot), light, close), 8);
+                : Ui.row(this, Ui.button(this, "سکان بکە", true, this::shoot), light, close), 8);
     }
 
     // ---- camera ----
@@ -207,7 +222,7 @@ public class CameraActivity extends Activity implements SurfaceHolder.Callback {
             String now = r == null ? null : r.getText();
             boolean sure = now != null && now.equals(lastCode);
             lastCode = now;
-            if (sure) finishWith(r.getText(), "بارکۆد: " + r.getBarcodeFormat().name().replace('_', ' '));
+            if (sure) live(r.getText(), true, "بارکۆد: " + r.getBarcodeFormat().name().replace('_', ' '));
         } finally { codeBusy = false; }
     }
 
@@ -222,15 +237,20 @@ public class CameraActivity extends Activity implements SurfaceHolder.Callback {
                 s.append(s.length() > 0 ? "\n" : "").append(i.text);
                 for (char ch : i.text.toCharArray()) if (Character.isLetterOrDigit(ch)) letters++;
             }
-            if (letters >= 10) finishWith(s.toString(), null);
+            if (letters >= 10) live(s.toString(), false, "نووسین خوێنرایەوە");
         } catch (IOException | RuntimeException | OutOfMemoryError | UnsatisfiedLinkError e) { Log.e("Kopikar", "auto", e); }
         finally { textBusy = false; }
     }
 
-    private void finishWith(String text, String note) {
+    private void live(String text, boolean code, String msg) {
         runOnUiThread(() -> {
             if (done || !auto || isFinishing()) return;
-            show(text, note);
+            // Keep what is shown while the camera is still on the same thing, so it does not flicker.
+            if (result != null && (code ? result.equals(text) : TextTools.similar(result, text))) return;
+            // A page around a code must not push the code away at once.
+            if (!code && System.currentTimeMillis() - codeAt < 6000) return;
+            if (code) codeAt = System.currentTimeMillis();
+            show(text, msg);
         });
     }
 
@@ -269,19 +289,19 @@ public class CameraActivity extends Activity implements SurfaceHolder.Callback {
             text = s.toString();
         } catch (IOException | RuntimeException | OutOfMemoryError | UnsatisfiedLinkError e) { Log.e("Kopikar", "photo", e); }
         final String out = text;
-        final String note = code ? "بارکۆدیش دۆزرایەوە، لە دێڕی یەکەمدایە." : null;
+        final String msg = code ? "بارکۆدیش دۆزرایەوە، لە دێڕی یەکەمدایە." : "خوێنرایەوە";
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;
             if (out == null) again("نەخوێنرایەوە، دووبارە هەوڵ بدەوە");
             else if (out.isEmpty()) again("هیچ نووسین یان بارکۆدێک نەدۆزرایەوە. نزیکتر ببەوە و دووبارە بیگرە.");
-            else show(out, note);
+            else { again(null); show(out, msg); }
         });
     }
 
     private void again(String msg) {
         done = false;
         if (cam != null) try { cam.startPreview(); } catch (RuntimeException e) { closeCamera(); open(); }
-        status.setText(msg);
+        if (msg != null) status.setText(msg);
     }
 
     private static Bitmap turned(Bitmap b, int deg) {
@@ -291,10 +311,10 @@ public class CameraActivity extends Activity implements SurfaceHolder.Callback {
         return Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true);
     }
 
-    private void show(String text, String note) {
-        done = true;
+    private void show(String text, String msg) {
+        result = text;
+        note = msg;
+        draw();
         root.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
-        startActivity(new Intent(this, EditorActivity.class).putExtra(Intent.EXTRA_TEXT, text).putExtra("note", note));
-        finish();
     }
 }

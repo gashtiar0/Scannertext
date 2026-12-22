@@ -56,6 +56,15 @@ final class TextTools {
         return latin > arabic;
     }
 
+    /** True when two readings are mostly the same words, as with two frames of one page. */
+    static boolean similar(String a, String b) {
+        java.util.Set<String> x = new java.util.HashSet<>(java.util.Arrays.asList(a.trim().split("\\s+")));
+        java.util.Set<String> y = new java.util.HashSet<>(java.util.Arrays.asList(b.trim().split("\\s+")));
+        int small = Math.min(x.size(), y.size());
+        x.retainAll(y);
+        return x.size() * 2 >= small;
+    }
+
     static int latinLetters(String s) {
         int n = 0;
         for (char c : s.toCharArray()) if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) n++;
