@@ -214,9 +214,9 @@ namespace Kopikar
             var kinds = new[] { ControlType.Button, ControlType.Hyperlink, ControlType.MenuItem, ControlType.TabItem, ControlType.Edit, ControlType.CheckBox, ControlType.ComboBox, ControlType.RadioButton, ControlType.ListItem, ControlType.SplitButton, ControlType.TreeItem };
             var want = new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty, false), new PropertyCondition(AutomationElement.IsEnabledProperty, true), new OrCondition(kinds.Select(k => (Condition)new PropertyCondition(AutomationElement.ControlTypeProperty, k)).ToArray()));
             var cache = new CacheRequest { AutomationElementMode = AutomationElementMode.None }; cache.Add(AutomationElement.BoundingRectangleProperty); var o = new List<Rect>();
-            // the window frame is asked for on its own: Windows refuses it together with the search
-            var frame = AutomationElement.FromHandle(h).Current.BoundingRectangle;
-            using (cache.Activate()) { var root = AutomationElement.FromHandle(h); var all = root.FindAll(TreeScope.Descendants, want); foreach (AutomationElement e in all) { var b = e.Cached.BoundingRectangle; if (b.IsEmpty || b.Width < 6 || b.Height < 6) continue; b.Intersect(frame); if (b.IsEmpty || b.Width < 6 || b.Height < 6 || o.Any(x => Math.Abs(x.X + x.Width / 2 - b.X - b.Width / 2) + Math.Abs(x.Y + x.Height / 2 - b.Y - b.Height / 2) < 10)) continue; o.Add(b); } }
+            // taken before the cache starts, because cached elements cannot be searched
+            var root = AutomationElement.FromHandle(h); var frame = root.Current.BoundingRectangle;
+            using (cache.Activate()) { var all = root.FindAll(TreeScope.Descendants, want); foreach (AutomationElement e in all) { var b = e.Cached.BoundingRectangle; if (b.IsEmpty || b.Width < 6 || b.Height < 6) continue; b.Intersect(frame); if (b.IsEmpty || b.Width < 6 || b.Height < 6 || o.Any(x => Math.Abs(x.X + x.Width / 2 - b.X - b.Width / 2) + Math.Abs(x.Y + x.Height / 2 - b.Y - b.Height / 2) < 10)) continue; o.Add(b); } }
             return o.OrderBy(b => Math.Round(b.Y / 24)).ThenBy(b => b.X).ToList();
         }
         public static void Grid() { Clear(); grid = true; var s = System.Windows.Forms.Screen.PrimaryScreen.Bounds; cell = new Rect(s.X, s.Y, s.Width, s.Height); Cells(); HandsFree.Tell("خانەیەک بڵێ (1 تا 9)، ئینجا «کلیک»"); }
