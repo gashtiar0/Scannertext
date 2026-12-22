@@ -103,11 +103,33 @@ namespace Kopikar
             var bw = new BatchWindow(); bw.Show(); var job = bw.Go(Directory.GetFiles(folder)); Until(job); Check("batch", job.Result, "a.png", "First 111", "Second 222", "نەکرایەوە"); Shot(bw, "batch"); bw.Close();
             // marks
             var mw = new MarkWindow(Draw(Brushes.White, Brushes.Black, 30, "گۆڕینی شاشەی ئایفۆن", "نهێنی 123456")); mw.Show(); Wait(300); mw.Draw("arrow", new Point(20, 90), new Point(120, 40)); mw.Draw("box", new Point(130, 6), new Point(300, 50)); mw.Draw("cover", new Point(0, 62), new Point(200, 110)); Wait(200); Codes.Save(mw.Picture(), Path.Combine(dir, "marked.png")); Shot(mw, "mark"); mw.Close();
-            Voice(Check, log);
+            Voice(Check, log); Hands(Check, log);
             // internet: reported, but an outage must not stop a build
             var tr = Task.Run(async () => await Translator.Run("The screen is broken", "ckb")); try { Until(tr); log.AppendLine("translate => " + tr.Result); } catch (Exception e) { log.AppendLine("translate failed " + e.GetBaseException().Message); }
             var up = Task.Run(async () => { var n = await Updater.Newest(); return n.Version + " " + new FileInfo(await Updater.Download(n)).Length; }); try { Until(up); log.AppendLine("update => " + up.Result + " mine " + Updater.Mine); } catch (Exception e) { log.AppendLine("update failed " + e.GetBaseException().Message); }
         }
+
+        static void Hands(Checker Check, StringBuilder log)
+        {
+            string T(string t) { var d = Control.Think(t).First(); return (d.Score >= .8 ? "" : "UNSURE ") + d.Say + (d.Ask ? " (ask)" : "") + " " + d.Score.ToString("0.00"); }
+            foreach (var (say, want) in new[] { ("یوتیوب بکەرەوە", "کردنەوەی YouTube"), ("یوتیوب بکەوە", "کردنەوەی YouTube"), ("يوتوب بكەرەوه", "کردنەوەی YouTube"), ("واتساپ بکەرەوە", "کردنەوەی WhatsApp"), ("ئێکسڵ بکەرەوە", "کردنەوەی Excel"), ("لە یوتیوب بگەڕێ بۆ قورئانی پیرۆز", "گەڕان لە YouTube: قورئانی پیرۆز"), ("سێرچی نرخی ئایفۆن بکە", "گەڕان لە Google: نرخی ئایفۆن"), ("لە یوتیوب سیرچی گۆرانی کوردی بکە", "گەڕان لە YouTube: گۆرانی کوردی"),
+                ("دایبخە", "داخستن"), ("ئەوە قەپات بکە", "داخستن"), ("تابەکە دابخە", "داخستنی تاب"), ("پەنجەرەکە دابخە", "داخستنی پەنجەرە"), ("یوتیوب دابخە", "داخستنی YouTube"), ("بڕۆ خوارەوە", "خوارەوە"), ("برۆ خوارەوە", "خوارەوە"), ("بڕۆ سەرەوە", "سەرەوە"), ("بگەڕێوە", "گەڕانەوە"), ("دەنگ بەرز بکە", "دەنگ بەرزتر"), ("دەنگ نزم بکە", "دەنگ نزمتر"), ("بیوەستێنە", "وەستان"), ("تابی نوێ", "تابی نوێ"), ("ژمارەکان", "ژمارەکان"),
+                ("بنووسە سڵاو چۆنی", "نووسین: سڵاو چۆنی"), ("کۆپی بکە", "کۆپی"), ("پەیست بکە", "پەیست"), ("سەیڤ بکە", "پاشەکەوت"), ("کۆمپیوتەرەکە بکوژێنەوە", "(ask)"), ("ئەحمەد بیست هەزار قەرز", "دوکان"), ("کامێرا بکەرەوە", "دوکان"), ("گوێ مەگرە", "وەستانی گوێگرتن") })
+            { var got = T(say); Check("do " + say, got, want); if (got.StartsWith("UNSURE")) Check("do " + say, got, "SURE ENOUGH"); }
+            foreach (var chat in new[] { "سڵاو چۆنی باشی کاکە", "ئەو مۆبایلە بە چەندە", "شاشەکەی شکاوە و باتریشی خراپە", "سبەی وەرەوە بۆ وەرگرتنەوەی", "نرخەکەی گرانە کاکە گیان", "دوێنێ لە بازاڕ بووم لەگەڵ هاوڕێکانم" }) { var d = Control.Think(chat).First(); Check("chat " + chat, d.Score < .8 ? "ignored " + d.Score.ToString("0.00") : "WOULD DO " + d.Say, "ignored"); }
+            Check("name", HandsFree.Called("کۆپیکار یوتیوب بکەرەوە") + "|" + HandsFree.Called("كوپی کار دایبخە") + "|" + (HandsFree.Called("سڵاو چۆنی") == null), "یوتیوب بکەرەوە|دایبخە|True");
+            Check("numbers", Control.Number("دوازدە") + " " + Control.Number("بیست و سێ") + " " + Control.Number("٧") + " " + Control.Number("سڵاو"), "12 23 7 0"); Check("yes no", Control.Says("بەڵێ", Control.Yes) + " " + Control.Says("ئەوە مەکە", Control.No) + " " + Control.Says("یوتیوب بکەرەوە", Control.Yes), "True True False");
+            Control.Learn("یتب کەوە", "یوتیوب بکەرەوە"); Check("learned", T("یتب کەوە"), "YouTube 1.00");
+            // endless microphone: two sentences with silence between
+            var said = new List<int>(); using (var e = new Ears()) { e.Said += a => said.Add(a.Length); var rnd = new Random(1); byte[] Part(double v) { var b = new byte[1600]; for (int i = 0; i < 800; i++) BitConverter.GetBytes((short)((rnd.NextDouble() * 2 - 1) * v * 32767)).CopyTo(b, i * 2); return b; } for (int r = 0; r < 2; r++) { for (int i = 0; i < 30; i++) e.Take(Part(.001), 1600); for (int i = 0; i < 24; i++) e.Take(Part(.3), 1600); } for (int i = 0; i < 30; i++) e.Take(Part(.001), 1600); } Check("sentences", said.Count.ToString(), "2");
+            // a real program: type, count its buttons, click by number, close
+            var file = Path.Combine(dir, "data", "note.txt"); File.WriteAllText(file, ""); var np = Process.Start(new ProcessStartInfo("notepad.exe", "\"" + file + "\"") { UseShellExecute = true }); Desk.Watch(); for (int i = 0; i < 40 && Desk.Title(Desk.Target).IndexOf("note", StringComparison.OrdinalIgnoreCase) < 0; i++) Wait(300);
+            log.AppendLine("front: " + Desk.Title(Desk.Target)); HandsFree.Obey("کۆپیکار بنووسە سڵاو چۆنی"); Wait(900); HandsFree.Obey("سەیڤ بکە"); Wait(1800); Check("typed and saved", File.ReadAllText(file), "سڵاو چۆنی");
+            HandsFree.Obey("کۆپیکار ژمارەکان"); for (int i = 0; i < 24 && !Marks.On; i++) Wait(300); Check("marks", (Marks.Count >= 3).ToString(), "True"); log.AppendLine("marks " + Marks.Count); Screen("marks"); HandsFree.Obey("نا"); Check("marks gone", Marks.On.ToString(), "False");
+            HandsFree.Obey("کۆپیکار خانەکان"); HandsFree.Obey("پێنج"); Wait(300); Screen("grid"); HandsFree.Obey("کلیک"); Check("grid gone", Marks.On.ToString(), "False"); Wait(500); HandsFree.Obey("کۆپیکار دایبخە"); Wait(2500); np = null; Check("closed", (Desk.Find("note") == IntPtr.Zero).ToString(), "True");
+            HandsFree.Obey("کۆپیکار کۆمپیوتەرەکە بکوژێنەوە"); Wait(300); Screen("ask"); HandsFree.Obey("نا"); var w = new ControlWindow(); w.Show(); Shot(w, "control"); w.Close();
+        }
+        static void Screen(string name) { Wait(300); var a = System.Windows.Forms.SystemInformation.VirtualScreen; using (var b = new GdiBitmap(a.Width, a.Height)) { using (var g = System.Drawing.Graphics.FromImage(b)) g.CopyFromScreen(a.Location, System.Drawing.Point.Empty, a.Size); b.Save(Path.Combine(dir, name + ".png")); } }
 
         static void Voice(Checker Check, StringBuilder log)
         {

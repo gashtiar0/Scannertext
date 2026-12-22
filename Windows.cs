@@ -239,6 +239,7 @@ namespace Kopikar
                 void R(double top, string a, Action x, string b, Action y) => p.Add(Ui.Row(Ui.Button(a, false, x), Ui.Button(b, false, y)), top);
                 R(0, "📷 سکانی کامێرا", () => Tool.Open(() => new CameraWindow()), "📱 مۆبایل بۆ کۆمپیوتەر", () => Tool.Open(() => new PhoneWindow()));
                 R(8, "🧾 لیستی سکان", () => Tool.Open(() => new ListWindow()), "🏷 دروستکردنی بارکۆد", () => Tool.Open(() => new CodeWindow()));
+                var hf = Ui.Button("🖐 کۆنترۆڵی کۆمپیوتەر بە دەنگ", true, () => Tool.Open(() => new ControlWindow())); p.Add(hf, 8);
                 R(8, "💰 قەرزەکان", () => Tool.Open(() => new DebtWindow()), "🧮 کۆی ژمارەکان", () => new SumWindow(App.ClipText()).Show());
                 R(8, "✏ نیشانەکردنی شاشە", () => App.Me.Snip(true), "🌍 وەرگێڕان", () => App.Translate(null));
                 R(8, "🖼 کۆمەڵە وێنە", () => Tool.Open(() => new BatchWindow()), "⟳ پشکنینی نوێکردنەوە", () => _ = App.Me.Update(true));

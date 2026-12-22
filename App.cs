@@ -45,12 +45,13 @@ namespace Kopikar
             var menu = new Forms.ContextMenuStrip { RightToLeft = Forms.RightToLeft.Yes };
             menu.Items.Add("سکانی شاشە", null, (s, e) => Snip());
             menu.Items.Add("فەرمان بە دەنگ", null, (s, e) => Voice());
+            menu.Items.Add("کۆنترۆڵ بە دەنگ", null, (s, e) => Tool.Open(() => new ControlWindow()));
             menu.Items.Add("کردنەوەی کۆپیکار", null, (s, e) => ShowMain());
             menu.Items.Add("داخستن", null, (s, e) => { Quitting = true; tray.Visible = false; Shutdown(); });
             tray.ContextMenuStrip = menu;
             tray.MouseClick += (s, e) => { if (e.Button == Forms.MouseButtons.Left) ShowMain(); };
             bubble = new Bubble(); bubble.Show(); UpdateBubble();
-            if (!quiet) ShowMain();
+            if (!quiet) ShowMain(); Desk.Watch(); if (Store.On("hands", false) && Listener.Ready) HandsFree.Set(true);
             if (Store.On("update") && (!long.TryParse(Store.Get("checked", "0"), out var at) || DateTime.UtcNow.Ticks - at > TimeSpan.FromHours(20).Ticks)) { var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) }; t.Tick += (s, e) => { t.Stop(); _ = Update(false); }; t.Start(); }
             Task.Run(() => { try { Reader.Warm(); } catch (Exception e) { Log(e); } });
         }
@@ -87,6 +88,9 @@ namespace Kopikar
         public void ShowText(string t) => Result().Load(t);
         public static void Translate(string t) { TranslateWindow w = null; Tool.Open(() => w = new TranslateWindow(t)); if (w == null && t != null) foreach (Window x in Current.Windows) if (x is TranslateWindow y) y.Set(t); }
         public static void Voice() { bool open = false; foreach (Window x in Current.Windows) open |= x is VoiceWindow; var w = Tool.Open(() => new VoiceWindow()); if (open) w.Listen(); }
+        /// A shop command said while hands-free: shown for approval as always.
+        public static void VoiceText(string t) { var w = Tool.Open(() => new VoiceWindow(false)); w.Understand(t, true); }
+        public static void Tell(string s) => Say(s);
         public void Find(string q) { ShowMain(); main.Find(q); }
         public static string ClipText() { try { return Clipboard.GetText(); } catch (System.Runtime.InteropServices.COMException) { return ""; } }
         public static bool Ask(string s) => MessageBox.Show(s, "کۆپیکار", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No, MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign) == MessageBoxResult.Yes;

@@ -35,7 +35,7 @@ namespace Kopikar
     {
         readonly Ellipse ring = new Ellipse { Width = 96, Height = 96, Fill = Ui.Soft, RenderTransformOrigin = new Point(.5, .5), RenderTransform = new ScaleTransform(1, 1) }; readonly Button mic; readonly TextBlock status = Ui.Text("", 15, false, Ui.Muted); readonly TextBox heard = Field(); readonly StackPanel card = new StackPanel(); readonly ProgressBar bar = new ProgressBar { Height = 8, Maximum = 1, Foreground = Ui.Brand, Visibility = Visibility.Collapsed };
         Recorder recorder; CancellationTokenSource fetching; int turn; bool closed; Action confirm;
-        public VoiceWindow() : base("فەرمان بە دەنگ", 480)
+        public VoiceWindow(bool listen = true) : base("فەرمان بە دەنگ", 480)
         {
             Topmost = true; status.TextAlignment = TextAlignment.Center;
             mic = new Button { Content = new TextBlock { Text = "🎙", FontSize = 34, Foreground = Brushes.White }, Width = 78, Height = 78, Cursor = Cursors.Hand, ToolTip = "قسە بکە" }; var round = new ControlTemplate(typeof(Button)); var f = new FrameworkElementFactory(typeof(Border)); f.SetValue(Border.CornerRadiusProperty, new CornerRadius(39)); f.SetValue(Border.BackgroundProperty, Ui.Brand); var cp = new FrameworkElementFactory(typeof(ContentPresenter)); cp.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center); cp.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center); f.AppendChild(cp); round.VisualTree = f; mic.Template = round; mic.Click += (s, e) => Toggle();
@@ -44,7 +44,7 @@ namespace Kopikar
             heard.KeyDown += (s, e) => { if (e.Key == Key.Enter) { e.Handled = true; Understand(heard.Text); } };
             PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) Close(); else if (e.Key == Key.Enter && !heard.IsKeyboardFocused && confirm != null) { e.Handled = true; confirm(); } };
             Body.Add(Ui.Text("نموونە:\n«ئەحمەد بیست و پێنج هەزار قەرز»   ·   «ئەحمەد دە هەزار دایەوە»\n«قەرزی ئەحمەد چەندە»   ·   «بارکۆد کەیس پێنج هەزار»\n«کامێرا بکەرەوە»   ·   «بنووسە …»   ·   «بگەڕێ …»", 13, false, Ui.Muted), 16);
-            Loaded += (s, e) => { if (Listener.Ready) { Task.Run(() => { try { Listener.Warm(); } catch (Exception x) { App.Log(x); } }); Listen(); } else Offer(); };
+            Loaded += (s, e) => { if (!listen) return; if (Listener.Ready) { Task.Run(() => { try { Listener.Warm(); } catch (Exception x) { App.Log(x); } }); Listen(); } else Offer(); };
             Closed += (s, e) => { closed = true; turn++; fetching?.Cancel(); recorder?.Dispose(); recorder = null; };
         }
 
@@ -78,8 +78,9 @@ namespace Kopikar
         }
 
         /// Amounts are never written down before the user has seen and accepted them.
-        public void Understand(string text)
+        public void Understand(string text, bool shop = false)
         {
+            if (!shop) { var d = Control.Think(text).FirstOrDefault(); if (d != null && d.Score >= .85 && !d.Say.StartsWith("دوکان")) { if (d.Ask && !App.Ask(d.Say + "؟")) return; Close(); HandsFree.Do(d); return; } }
             heard.Visibility = Visibility.Visible; if (heard.Text != text) heard.Text = text; card.Children.Clear(); confirm = null; var c = Command.Parse(text); status.Text = "ئەمەم بیست:";
             switch (c.Act)
             {
