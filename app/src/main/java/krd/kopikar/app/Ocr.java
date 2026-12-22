@@ -81,6 +81,34 @@ final class Ocr {
         return out;
     }
 
+    /** Only the numbers in the picture. */
+    static synchronized List<String> numbers(Context c, Bitmap bmp) throws IOException {
+        List<String> out = digits(c, bmp, "eng", "0-9");
+        // The Kurdish model is the one that reads Arabic-style digits well.
+        return out.isEmpty() ? digits(c, bmp, "ckb", "\\x{660}-\\x{669}\\x{6F0}-\\x{6F9}") : out;
+    }
+
+    private static List<String> digits(Context c, Bitmap bmp, String lang, String range) throws IOException {
+        List<String> out = new ArrayList<>();
+        TessBaseAPI t = open(c, lang);
+        try {
+            t.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO);
+            t.setImage(bmp);
+            t.getUTF8Text();
+            ResultIterator it = t.getResultIterator();
+            if (it == null) return out;
+            int level = TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE;
+            it.begin();
+            do {
+                String s = it.getUTF8Text(level);
+                if (s == null || it.confidence(level) < 60 || !s.matches("(?s).*[" + range + "].*")) continue;
+                for (String n : TextTools.numbers(TextTools.cleanOcr(s))) if (!out.contains(n)) out.add(n);
+            } while (it.next(level));
+            it.delete();
+        } finally { t.recycle(); }
+        return out;
+    }
+
     /** Reads matching lines again with a model made for that language, keeping the better result. */
     private static void reread(Context c, Bitmap bmp, List<Line> lines, String lang, boolean latin) throws IOException {
         TessBaseAPI t = null;

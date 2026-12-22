@@ -67,13 +67,15 @@ final class LiveView extends LinearLayout implements TextureView.SurfaceTextureL
     private boolean torch;
 
     private volatile boolean closed, auto, wantShot, gotFrame, codeBusy, textBusy;
-    private String lastCode;
+    private volatile String kind;
+    private String lastCode, lastNumbers;
     private long codeSeen, codeShown;
 
     LiveView(Context c, Host host) {
         super(c);
         this.host = host;
         auto = Store.auto(c);
+        kind = Store.kind(c);
         setOrientation(VERTICAL);
         setLayoutDirection(LAYOUT_DIRECTION_RTL);
         setBackground(Ui.round(c, Ui.CARD, 20));
@@ -120,7 +122,7 @@ final class LiveView extends LinearLayout implements TextureView.SurfaceTextureL
             t.setEllipsize(TextUtils.TruncateAt.END);
             Ui.add(controls, t, 6);
         }
-        status = Ui.text(c, note != null ? note : auto ? "بیخە ناو چوارگۆشەکە" : "ڕێکی بخە و «سکان بکە» دابگرە", 13, Ui.MUTED, false);
+        status = Ui.text(c, note != null ? note : auto ? HINTS[index()] : "ڕێکی بخە و «سکان بکە» دابگرە", 13, Ui.MUTED, false);
         Ui.add(controls, status, 4);
         if (result != null) {
             String now = result;
@@ -133,6 +135,20 @@ final class LiveView extends LinearLayout implements TextureView.SurfaceTextureL
                     small("پاک", false, () -> { result = null; refresh(null); })), 6);
         }
         if (!auto) Ui.add(controls, small("سکان بکە", true, () -> { wantShot = true; status.setText("دەخوێنرێتەوە…"); }), 6);
+        LinearLayout kinds = Ui.choices(c, KIND_NAMES, index(), n -> {
+            kind = KINDS[n];
+            Store.prefs(c).edit().putString("kind", kind).apply();
+            result = null;
+            refresh(null);
+        });
+        for (int i = 0; i < kinds.getChildCount(); i++) {
+            TextView t = (TextView) kinds.getChildAt(i);
+            t.setTextSize(13);
+            t.setMaxLines(1);
+            t.setMinHeight(Ui.dp(c, 44));
+            t.setPadding(0, 0, 0, 0);
+        }
+        Ui.add(controls, kinds, 6);
         TextView mode = small(auto ? "خۆکار ✓" : "خۆم دەیکەم", false, () -> {
             auto = !auto;
             Store.set(c, "auto", auto);
@@ -143,6 +159,11 @@ final class LiveView extends LinearLayout implements TextureView.SurfaceTextureL
         Ui.add(controls, screen == null ? Ui.row(c, mode, light)
                 : Ui.row(c, mode, small("شاشە", false, () -> { host.close(); screen.run(); }), light), 6);
     }
+
+    private static final String[] KINDS = {"all", "num", "code", "text"}, KIND_NAMES = {"هەموو", "ژمارە", "بارکۆد", "نووسین"},
+            HINTS = {"بیخە ناو چوارگۆشەکە", "تەنها ژمارە دەخوێنێتەوە", "تەنها بارکۆد و QR دەخوێنێتەوە", "تەنها نووسین دەخوێنێتەوە"};
+
+    private int index() { return Math.max(0, java.util.Arrays.asList(KINDS).indexOf(kind)); }
 
     private TextView small(String s, boolean primary, Runnable r) {
         TextView t = Ui.button(getContext(), s, primary, r);
@@ -260,7 +281,9 @@ final class LiveView extends LinearLayout implements TextureView.SurfaceTextureL
         if (data == null || closed) return;
         gotFrame = true;
         boolean shot = wantShot && !textBusy;
-        boolean code = auto && !codeBusy, text = shot || auto && !textBusy;
+        String k0 = kind;
+        boolean code = auto && !codeBusy && (k0.equals("all") || k0.equals("code"));
+        boolean text = shot || auto && !textBusy && !k0.equals("code");
         if (code || text) {
             boolean side = turn % 180 != 0;
             int uw = side ? ph : pw, uh = side ? pw : ph;
@@ -269,7 +292,7 @@ final class LiveView extends LinearLayout implements TextureView.SurfaceTextureL
             byte[] gray = Codes.crop(Codes.rotate(data, pw, ph, turn), uw, uh, w, h);
             try {
                 if (code) { codeBusy = true; codes.execute(() -> scanCode(gray, w, h)); }
-                if (text) { textBusy = true; if (shot) wantShot = false; texts.execute(() -> scanText(gray, w, h, shot)); }
+                if (text) { textBusy = true; if (shot) wantShot = false; texts.execute(() -> scanText(gray, w, h, shot, k0)); }
             } catch (RejectedExecutionException ignored) { }
         }
         c.addCallbackBuffer(data);
@@ -284,50 +307,60 @@ final class LiveView extends LinearLayout implements TextureView.SurfaceTextureL
             String now = r == null ? null : r.getText();
             boolean sure = now != null && now.equals(lastCode);
             lastCode = now;
-            if (sure) main.post(() -> gotCode(now));
+            if (sure) main.post(() -> gotCode(now, "code", 1500, "بارکۆد کۆپی کرا"));
         } finally { codeBusy = false; }
     }
 
-    private void gotCode(String code) {
-        if (closed || !auto) return;
+    /** A short exact value: it is copied at once. */
+    private void gotCode(String code, String from, int hold, String note) {
+        if (closed || !auto || !kind.equals("all") && !kind.equals(from)) return;
         long now = SystemClock.elapsedRealtime();
-        boolean still = code.equals(result) && now - codeSeen < 1500;
+        boolean still = code.equals(result) && now - codeSeen < hold;
         codeSeen = codeShown = now;
         // The same product counts again only after it has left the square.
         if (still) return;
         result = code;
         Store.copy(getContext(), code);
-        success("بارکۆد کۆپی کرا");
+        success(note);
     }
 
-    private void scanText(byte[] gray, int w, int h, boolean shot) {
+    private void scanText(byte[] gray, int w, int h, boolean shot, String k) {
         try {
             int[] px = new int[w * h];
             for (int i = 0; i < px.length; i++) { int v = gray[i] & 255; px[i] = 0xFF000000 | v << 16 | v << 8 | v; }
             Bitmap b = Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888);
             StringBuilder s = new StringBuilder();
-            if (shot) for (Item i : Codes.find(b)) s.append(s.length() > 0 ? "\n" : "").append(i.text);
+            if (k.equals("num")) {
+                String n = String.join("\n", Ocr.numbers(getContext().getApplicationContext(), b));
+                // Two equal readings in a row: one wrong digit in a price or IMEI matters.
+                boolean sure = !n.isEmpty() && n.equals(lastNumbers);
+                lastNumbers = n;
+                if (shot) main.post(() -> gotText(n, !n.isEmpty(), true, k));
+                else if (sure) main.post(() -> gotCode(n, "num", 4000, "ژمارە کۆپی کرا"));
+                return;
+            }
+            if (shot && !k.equals("text")) for (Item i : Codes.find(b)) s.append(s.length() > 0 ? "\n" : "").append(i.text);
             int letters = s.length() * 10;
-            for (Item i : Ocr.read(getContext().getApplicationContext(), b)) if (shot || i.conf >= 70) {
+            if (!k.equals("code")) for (Item i : Ocr.read(getContext().getApplicationContext(), b)) if (shot || i.conf >= 70) {
                 s.append(s.length() > 0 ? "\n" : "").append(i.text);
                 for (char ch : i.text.toCharArray()) if (Character.isLetterOrDigit(ch)) letters++;
             }
             String out = s.toString();
             boolean enough = letters >= (shot ? 1 : 8);
-            main.post(() -> gotText(out, enough, shot));
+            main.post(() -> gotText(out, enough, shot, k));
         } catch (IOException | RuntimeException | OutOfMemoryError | UnsatisfiedLinkError e) {
             Log.e("Kopikar", "text", e);
-            if (shot) main.post(() -> gotText("", false, true));
+            if (shot) main.post(() -> gotText("", false, true, k));
         } finally { textBusy = false; }
     }
 
-    private void gotText(String text, boolean enough, boolean shot) {
-        if (closed || !shot && !auto) return;
+    private void gotText(String text, boolean enough, boolean shot, String k) {
+        if (closed || !shot && !auto || !k.equals(kind)) return;
         if (!enough) { if (shot) status.setText("هیچ نەخوێنرایەوە، نزیکتری بکەوە"); return; }
         if (!shot) {
             // Keep what is shown while the camera is still on the same page, and let a code stay readable.
             if (result != null && TextTools.similar(result, text)) return;
-            if (codeShown > 0 && SystemClock.elapsedRealtime() - codeShown < 6000) return;
+            if (k.equals("all") && codeShown > 0 && SystemClock.elapsedRealtime() - codeShown < 6000) return;
         }
         result = text;
         success("خوێنرایەوە");

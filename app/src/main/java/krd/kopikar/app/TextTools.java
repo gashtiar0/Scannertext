@@ -65,6 +65,30 @@ final class TextTools {
         return x.size() * 2 >= small;
     }
 
+    private static final Pattern NUMBER_P = Pattern.compile("(?<![\\p{L}\\d.,/\\-])\\+?\\d(?:[.,\u066B\u066C/\\-]?\\d)*(?![\\p{L}\\d])");
+    private static final Pattern SPACED_P = Pattern.compile("(?<![\\p{L}\\d.,/\\-])(?:[+0]\\d*(?: \\d{2,4}){2,5}|\\d{2}(?: \\d{6}){2} \\d)(?![\\p{L}\\d])");
+
+    /** The numbers in a line: prices without thousand marks, spaced phone and IMEI numbers in one piece. */
+    static List<String> numbers(String line) {
+        String s = latinDigits(line);
+        Matcher m = SPACED_P.matcher(s);
+        StringBuffer b = new StringBuffer();
+        while (m.find()) {
+            String v = m.group().replace(" ", "");
+            m.appendReplacement(b, v.length() >= 10 && v.length() <= 16 ? Matcher.quoteReplacement(v) : Matcher.quoteReplacement(m.group()));
+        }
+        m.appendTail(b);
+        List<String> out = new ArrayList<>();
+        m = NUMBER_P.matcher(b);
+        while (m.find()) {
+            String v = m.group();
+            if (v.matches("\\d{1,3}(?:[.,\u066B\u066C]\\d{3})+")) v = v.replaceAll("\\D", "");
+            v = v.replace('\u066B', '.');
+            if (v.replaceAll("\\D", "").length() >= 2) out.add(v);
+        }
+        return out;
+    }
+
     static int latinLetters(String s) {
         int n = 0;
         for (char c : s.toCharArray()) if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) n++;

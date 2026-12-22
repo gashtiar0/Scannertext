@@ -20,6 +20,8 @@ final class Store {
     static boolean keepHistory(Context c) { return prefs(c).getBoolean("keep", true); }
     /** auto, ku, ar or en */
     static String lang(Context c) { return prefs(c).getString("lang", "auto"); }
+    /** What the camera reads: all, num, code or text */
+    static String kind(Context c) { return prefs(c).getString("kind", "all"); }
     static boolean auto(Context c) { return prefs(c).getBoolean("auto", true); }
     static void set(Context c, String key, boolean v) { prefs(c).edit().putBoolean(key, v).apply(); }
 
