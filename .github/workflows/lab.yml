@@ -1,26 +1,24 @@
-name: Voice model
+name: Sorani voice
 on: { push: { branches: [voice-lab] } }
 permissions: { contents: write }
 jobs:
   lab:
     runs-on: ubuntu-latest
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.10' }
       - run: |
-          d=sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12
-          curl -sfL https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$d.tar.bz2 | tar xj
-          mkdir up; cp $d/model.int8.onnx up/voice-model.onnx; cp $d/tokens.txt up/voice-tokens.txt
-          curl -sfL https://www.apache.org/licenses/LICENSE-2.0.txt -o up/voice-LICENSE.txt
-          pip install -q huggingface_hub soundfile
-          python - <<'P'
-          from huggingface_hub import hf_hub_download as g
-          import tarfile,csv,io,os
-          r={x[1]:x[2] for x in csv.reader(open(g('google/fleurs','data/ckb_iq/test.tsv',repo_type='dataset'),encoding='utf-8'),delimiter='\t',quoting=csv.QUOTE_NONE)}
-          t=tarfile.open(g('google/fleurs','data/ckb_iq/audio/test.tar.gz',repo_type='dataset'))
-          m=min((m for m in t if os.path.basename(m.name) in r and r[os.path.basename(m.name)].startswith('توێژینەوەی سەدەی')),key=lambda m:m.size)
-          import soundfile as sf
-          a,s=sf.read(io.BytesIO(t.extractfile(m).read()));sf.write('up/voice-test.wav',a,s,subtype='PCM_16')
-          P
-          gh release create kopikar-voice-1 up/* --latest=false --title "مۆدێلی دەنگی کوردی بۆ کۆپیکار" --notes "Omnilingual ASR 300M CTC by Meta (Apache 2.0), int8 ONNX export by k2-fsa/sherpa-onnx, unchanged. voice-test.wav: Google FLEURS (CC BY 4.0)."
-          echo "::notice title=sums::$(sha256sum up/* | tr '\n' ';') $(stat -c '%n %s' up/* | tr '\n' ';')"
-        env: { GH_TOKEN: '${{ github.token }}' }
+          sudo apt-get install -y -q sox espeak-ng >/dev/null; mkdir -p out
+          git clone -q --recursive --depth 1 https://github.com/FunAudioLLM/CosyVoice.git; git clone -q --depth 1 https://github.com/RegaLabs/RegaLabs-TTS rega
+          pip install -q torch==2.3.1 torchaudio==2.3.1 --index-url https://download.pytorch.org/whl/cpu
+          grep -vE "deepspeed|tensorrt|torch|onnxruntime|gradio|fastapi|grpc|uvicorn|tensorboard|extra-index|matplotlib|openai-whisper" CosyVoice/requirements.txt > r.txt
+          pip install -q "setuptools<75" wheel; (pip install -q -r r.txt onnxruntime matplotlib kokoro-onnx sherpa-onnx jiwer huggingface_hub; pip install -q --no-build-isolation openai-whisper==20231117) 2>&1 | tail -20 | tee out/pip.txt
+          python -c "from huggingface_hub import snapshot_download as s;s('RegaLabs/RegaLabs-TTS',local_dir='weights')"
+          B=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0; curl -sfLO $B/kokoro-v1.0.onnx; curl -sfLO $B/voices-v1.0.bin
+          V=https://github.com/gashtiar0/Scannertext/releases/download/kopikar-voice-1; curl -sfLO $V/voice-model.onnx; curl -sfLO $V/voice-tokens.txt
+          python voice.py 2>&1 | tail -150 | tee out/run.txt
+      - if: always()
+        run: |
+          mkdir -p out; cd out; git init -q -b voice-lab-out; git add -A; git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm out --allow-empty; git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" voice-lab-out
