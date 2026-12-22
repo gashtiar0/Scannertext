@@ -59,6 +59,26 @@ final class Ui {
         return l;
     }
 
+    /** A row of choices where exactly one is active. */
+    static LinearLayout choices(Context c, String[] labels, int chosen, java.util.function.IntConsumer pick) {
+        View[] v = new View[labels.length];
+        for (int i = 0; i < v.length; i++) {
+            final int n = i;
+            v[i] = button(c, labels[i], i == chosen, () -> pick.accept(n));
+            v[i].setPadding(dp(c, 4), dp(c, 6), dp(c, 4), dp(c, 6));
+        }
+        return row(c, v);
+    }
+
+    static final String[] LANG_NAMES = {"خۆکار", "کوردی", "عەرەبی", "English"}, LANGS = {"auto", "ku", "ar", "en"};
+
+    static LinearLayout languages(Context c, Runnable changed) {
+        return choices(c, LANG_NAMES, java.util.Arrays.asList(LANGS).indexOf(Store.lang(c)), n -> {
+            Store.prefs(c).edit().putString("lang", LANGS[n]).apply();
+            changed.run();
+        });
+    }
+
     static void add(LinearLayout l, View v, float top) {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
         p.topMargin = dp(l.getContext(), top);

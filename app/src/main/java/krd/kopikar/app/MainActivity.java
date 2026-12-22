@@ -49,7 +49,7 @@ public class MainActivity extends Activity {
         LinearLayout c = card();
         if (on) {
             c.addView(Ui.text(this, "ئامادەیە", 19, Ui.BRAND, true));
-            Ui.add(c, Ui.text(this, "بڕۆ هەر ئەپێک، دەست لە دوگمە سەوزەکە بدە، نووسینەکان هەڵبژێرە و «کۆپی» دابگرە.", 16, Ui.INK, false), 6);
+            Ui.add(c, Ui.text(this, "بڕۆ هەر ئەپێک، دەست لە دوگمە سەوزەکە بدە و هەڵبژێرە چی بکات. بۆ کۆپیکردنی خێرا، دوگمەکە نیو چرکە ڕابگرە.", 16, Ui.INK, false), 6);
         } else {
             c.addView(Ui.text(this, "هێشتا چالاک نییە", 19, Ui.INK, true));
             Ui.add(c, Ui.text(this, "لە پەڕەی داهاتوو «کۆپیکار» بدۆزەرەوە و بیکەرەوە. زۆرجار لە بەشی Downloaded apps ـە.", 16, Ui.INK, false), 6);
@@ -62,9 +62,12 @@ public class MainActivity extends Activity {
         }
 
         c = card();
-        c.addView(Ui.text(this, "نووسین لە وێنە", 19, Ui.INK, true));
-        Ui.add(c, Ui.text(this, "کوردی، عەرەبی و ئینگلیزی، بەبێ ئینتەرنێت.", 15, Ui.MUTED, false), 4);
-        Ui.add(c, Ui.button(this, "وێنەیەک هەڵبژێرە", on, this::pick), 12);
+        c.addView(Ui.text(this, "سکان", 19, Ui.INK, true));
+        Ui.add(c, Ui.text(this, "نووسین، QR و بارکۆد، بەبێ ئینتەرنێت.", 15, Ui.MUTED, false), 4);
+        Ui.add(c, Ui.languages(this, this::draw), 12);
+        Ui.add(c, Ui.button(this, "سکانی خۆکار بە کامێرا", on, () -> camera(true)), 12);
+        Ui.add(c, Ui.row(this, Ui.button(this, "وێنە بگرە", false, () -> camera(false)),
+                Ui.button(this, "لە گالەری", false, this::pick)), 8);
 
         c = card();
         toggle(c, "دوگمەی سەر شاشە", "bubble", Store.bubble(this));
@@ -89,6 +92,8 @@ public class MainActivity extends Activity {
                 .setPositiveButton("بیسڕەوە", (d, w) -> { Store.save(this, List.of()); draw(); })
                 .setNegativeButton("نەخێر", null).show()), 16);
     }
+
+    private void camera(boolean auto) { startActivity(new Intent(this, CameraActivity.class).putExtra("auto", auto)); }
 
     private void toggle(LinearLayout c, String label, String key, boolean v) {
         Switch s = new Switch(this);

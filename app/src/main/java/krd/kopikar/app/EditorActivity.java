@@ -81,6 +81,9 @@ public class EditorActivity extends Activity {
         if (img != null) { readImage(img); return; }
         CharSequence s = i.getCharSequenceExtra(Intent.EXTRA_TEXT);
         if (s != null) edit.setText(s);
+        String note = i.getStringExtra("note");
+        status.setVisibility(note == null ? View.GONE : View.VISIBLE);
+        status.setText(note);
     }
 
     private void readImage(Uri uri) {
@@ -100,7 +103,9 @@ public class EditorActivity extends Activity {
                 });
                 if (bmp.getConfig() != Bitmap.Config.ARGB_8888) bmp = bmp.copy(Bitmap.Config.ARGB_8888, false);
                 StringBuilder b = new StringBuilder();
-                for (Item it : Ocr.read(getApplicationContext(), bmp)) b.append(b.length() > 0 ? "\n" : "").append(it.text);
+                List<Item> all = Codes.find(bmp);
+                all.addAll(Ocr.read(getApplicationContext(), bmp));
+                for (Item it : all) b.append(b.length() > 0 ? "\n" : "").append(it.text);
                 res = b.toString();
             } catch (Exception | OutOfMemoryError | UnsatisfiedLinkError e) { android.util.Log.e("Kopikar", "image", e); }
             final String out = res;

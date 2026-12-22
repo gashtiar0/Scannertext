@@ -18,6 +18,8 @@ final class Store {
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("kopikar", Context.MODE_PRIVATE); }
     static boolean bubble(Context c) { return prefs(c).getBoolean("bubble", true); }
     static boolean keepHistory(Context c) { return prefs(c).getBoolean("keep", true); }
+    /** auto, ku, ar or en */
+    static String lang(Context c) { return prefs(c).getString("lang", "auto"); }
     static void set(Context c, String key, boolean v) { prefs(c).edit().putBoolean(key, v).apply(); }
 
     static List<String> history(Context c) {

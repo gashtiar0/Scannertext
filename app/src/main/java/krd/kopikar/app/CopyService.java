@@ -13,13 +13,16 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.Display;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.List;
@@ -141,7 +144,7 @@ public class CopyService extends AccessibilityService {
                 final Bitmap img = soft;
                 new Thread(() -> {
                     List<Item> found = null;
-                    try { found = Ocr.read(CopyService.this, img); }
+                    try { found = Codes.find(img); found.addAll(Ocr.read(CopyService.this, img)); }
                     catch (Exception | UnsatisfiedLinkError e) { android.util.Log.e("Kopikar", "ocr", e); }
                     final List<Item> res = found;
                     main.post(() -> {
@@ -183,6 +186,46 @@ public class CopyService extends AccessibilityService {
         v.requestFocus();
     }
 
+    private void menu() {
+        if (busy || overlay != null) return;
+        bubble = remove(bubble);
+        FrameLayout back = new FrameLayout(this) {
+            @Override public boolean dispatchKeyEvent(KeyEvent e) {
+                if (e.getKeyCode() != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(e);
+                if (e.getAction() == KeyEvent.ACTION_UP) closeMenu();
+                return true;
+            }
+        };
+        back.setBackgroundColor(0x66000000);
+        back.setOnClickListener(v -> closeMenu());
+        LinearLayout p = Ui.column(this);
+        int m = Ui.dp(this, 14);
+        p.setPadding(m, m, m, m);
+        p.setBackground(Ui.round(this, Ui.CARD, 20));
+        p.setClickable(true);
+        p.addView(Ui.text(this, "چی بکەم؟", 19, Ui.INK, true));
+        Ui.add(p, Ui.button(this, "کۆپیکردنی نووسینی شاشە", true, () -> { closeMenu(); start(); }), 12);
+        Ui.add(p, Ui.button(this, "سکانی شاشە (نووسین و بارکۆد)", false, () -> { closeMenu(); ocr(); }), 8);
+        Ui.add(p, Ui.button(this, "سکانی خۆکار بە کامێرا", false, () -> camera(true)), 8);
+        Ui.add(p, Ui.button(this, "وێنە بگرە و سکانی بکە", false, () -> camera(false)), 8);
+        Ui.add(p, Ui.text(this, "زمانی نووسین", 14, Ui.MUTED, false), 14);
+        Ui.add(p, Ui.languages(this, () -> { closeMenu(); menu(); }), 6);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+        lp.setMargins(m, m, m, Ui.dp(this, 56));
+        back.addView(p, lp);
+        back.setFocusableInTouchMode(true);
+        wm.addView(back, params(-1, -1, WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN));
+        overlay = back;
+        back.requestFocus();
+    }
+
+    private void closeMenu() { overlay = remove(overlay); updateBubble(); }
+
+    private void camera(boolean auto) {
+        closeMenu();
+        startActivity(new Intent(this, CameraActivity.class).putExtra("auto", auto).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
     private WindowManager.LayoutParams params(int w, int h, int flags) {
         return new WindowManager.LayoutParams(w, h,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, flags, PixelFormat.TRANSLUCENT);
@@ -222,7 +265,8 @@ public class CopyService extends AccessibilityService {
                             p.x = p.x + size / 2 < w / 2 ? 0 : w - size;
                             wm.updateViewLayout(view, p);
                             Store.prefs(CopyService.this).edit().putInt("bx", p.x).putInt("by", p.y).apply();
-                        } else main.post(CopyService.this::start);
+                        } else if (e.getEventTime() - e.getDownTime() > 500) main.post(CopyService.this::start);
+                        else main.post(CopyService.this::menu);
                         break;
                     default: break;
                 }

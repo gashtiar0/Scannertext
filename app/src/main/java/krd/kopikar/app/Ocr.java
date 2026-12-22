@@ -46,8 +46,9 @@ final class Ocr {
     /** Blocking; call from a worker thread. The bitmap must be a software ARGB_8888 one. */
     static synchronized List<Item> read(Context c, Bitmap bmp) throws IOException {
         List<Line> lines = new ArrayList<>();
-        boolean kurdish = false;
-        TessBaseAPI t = open(c, "Arabic");
+        String lang = Store.lang(c);
+        boolean english = lang.equals("en"), kurdish = lang.equals("ku"), auto = lang.equals("auto");
+        TessBaseAPI t = open(c, english ? "eng" : "Arabic");
         try {
             t.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO);
             t.setImage(bmp);
@@ -61,18 +62,22 @@ final class Ocr {
                     Rect r = it.getBoundingRect(level);
                     if (text == null || r == null || !r.intersect(0, 0, bmp.getWidth(), bmp.getHeight())) continue;
                     text = TextTools.cleanOcr(text);
-                    kurdish |= TextTools.looksKurdish(text);
+                    kurdish |= auto && TextTools.looksKurdish(text);
                     lines.add(new Line(text, it.confidence(level), r));
                 } while (it.next(level));
                 it.delete();
             }
         } finally { t.recycle(); }
 
-        reread(c, bmp, lines, "eng", true);
+        if (!english) reread(c, bmp, lines, "eng", true);
         if (kurdish) reread(c, bmp, lines, "ckb", false);
 
         List<Item> out = new ArrayList<>();
-        for (Line l : lines) if (l.conf >= 35 && TextTools.hasContent(l.text)) out.add(new Item(l.text, l.box));
+        for (Line l : lines) if (l.conf >= 35 && TextTools.hasContent(l.text)) {
+            Item i = new Item(l.text, l.box);
+            i.conf = l.conf;
+            out.add(i);
+        }
         return out;
     }
 
