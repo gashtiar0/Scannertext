@@ -151,7 +151,7 @@ namespace Kopikar
             var lines = Lines(pix, lang == "en" ? "eng" : "Arabic", how);
             if (lang != "en") Reread(pix, lines, "eng", l => TextTools.MostlyLatin(l.Text), 0);
             if (lang == "ku" || lang == "auto" && lines.Any(l => TextTools.LooksKurdish(l.Text)))
-                Reread(pix, lines, "ckb", l => TextTools.Latin(l.Text) <= 2, 10);
+                Reread(pix, lines, "ckb", l => TextTools.Latin(l.Text) <= 2, 25);
             return lines.Where(l => l.Conf >= sure && TextTools.HasContent(l.Text)).ToList();
         }
 

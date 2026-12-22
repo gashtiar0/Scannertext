@@ -45,7 +45,7 @@ namespace Kopikar
                 using (var b = Draw(Brushes.White, Brushes.Black, 13, Enumerable.Range(1, 12).Select(n => n % 2 == 0 ? "گۆڕینی شاشەی ئایفۆن لە دوکانەکەمان" : "Invoice line number " + (n * 111)).ToArray())) Check("page", Reader.Read(b, "text", "auto"), "111", "1221", "گۆڕینی شاشەی");
                 w.Restart();
                 using (var b = Draw(Ui.B("#1E1E1E"), Brushes.White, 14, "هەموو ڕۆژێک کراوەین", "Order number 88213"))
-                    Check("dark", Reader.Read(b, "text", "auto"), "88213");
+                    Check("dark", Reader.Read(b, "text", "auto"), "88213", "کراوەین");
                 using (var b = Draw(Brushes.White, Brushes.Black, 16, "Price 25,000 IQD", "0750 123 4567", "IMEI: 356938035643809"))
                     Check("numbers", Reader.Read(b, "num", "auto"), "25000", "07501234567", "356938035643809");
                 using (var b = Code(ZXing.BarcodeFormat.QR_CODE, "https://example.com/کوردی", 180, 180)) Check("qr", Reader.Read(b, "code", "auto"), "https://example.com/کوردی");

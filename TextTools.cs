@@ -8,7 +8,7 @@ namespace Kopikar
     /// Text helpers, the same rules as the phone app.
     static class TextTools
     {
-        static readonly Regex Kurdish = new Regex("[ەڕڵۆێڤ]");
+        static readonly Regex Kurdish = new Regex("[ەڕڵۆێڤپچژگټھ]");
         static readonly Regex Number = new Regex(@"(?<![\p{L}0-9.,/\-])\+?[0-9](?:[.,\u066B\u066C/\-]?[0-9])*(?![\p{L}0-9])");
         static readonly Regex Spaced = new Regex(@"(?<![\p{L}0-9.,/\-])(?:[+0][0-9]*(?: [0-9]{2,4}){2,5}|[0-9]{2}(?: [0-9]{6}){2} [0-9])(?![\p{L}0-9])");
         static readonly Regex Phone = new Regex(@"(?<![0-9+])(?:\+|0)(?:[ \-]?[0-9]){9,14}(?![0-9])");
