@@ -14,10 +14,11 @@ jobs:
           git clone -q --recursive --depth 1 https://github.com/FunAudioLLM/CosyVoice.git; git clone -q --depth 1 https://github.com/RegaLabs/RegaLabs-TTS rega
           pip install -q torch==2.3.1 torchaudio==2.3.1 --index-url https://download.pytorch.org/whl/cpu
           grep -vE "deepspeed|tensorrt|torch|onnxruntime|gradio|fastapi|grpc|uvicorn|tensorboard|extra-index|matplotlib|openai-whisper" CosyVoice/requirements.txt > r.txt
-          pip install -q "setuptools<75" wheel; (pip install -q -r r.txt onnxruntime matplotlib kokoro-onnx sherpa-onnx jiwer huggingface_hub; pip install -q --no-build-isolation openai-whisper==20231117) 2>&1 | tail -20 | tee out/pip.txt
+          pip install -q "setuptools<75" wheel; (pip install -q -r r.txt onnxruntime matplotlib sherpa-onnx jiwer huggingface_hub; pip install -q --no-build-isolation openai-whisper==20231117) 2>&1 | tail -20 | tee out/pip.txt
           python -c "from huggingface_hub import snapshot_download as s;s('RegaLabs/RegaLabs-TTS',local_dir='weights')"
           B=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0; curl -sfLO $B/kokoro-v1.0.onnx; curl -sfLO $B/voices-v1.0.bin
           V=https://github.com/gashtiar0/Scannertext/releases/download/kopikar-voice-1; curl -sfLO $V/voice-model.onnx; curl -sfLO $V/voice-tokens.txt
+          /usr/bin/python3 -m venv /tmp/k && /tmp/k/bin/pip install -q kokoro-onnx soundfile && /tmp/k/bin/python ref.py 2>&1 | tail -20 | tee out/ref.txt
           python voice.py 2>&1 | tail -150 | tee out/run.txt
       - if: always()
         run: |
