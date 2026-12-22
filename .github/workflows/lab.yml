@@ -1,14 +1,26 @@
-name: Voice lab
+name: Voice model
 on: { push: { branches: [voice-lab] } }
+permissions: { contents: write }
 jobs:
   lab:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.11' }
       - run: |
-          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -q sherpa-onnx soundfile huggingface_hub jiwer "transformers<5" numpy
-          python lab.py
+          d=sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12
+          curl -sfL https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$d.tar.bz2 | tar xj
+          mkdir up; cp $d/model.int8.onnx up/voice-model.onnx; cp $d/tokens.txt up/voice-tokens.txt
+          curl -sfL https://www.apache.org/licenses/LICENSE-2.0.txt -o up/voice-LICENSE.txt
+          pip install -q huggingface_hub soundfile
+          python - <<'P'
+          from huggingface_hub import hf_hub_download as g
+          import tarfile,csv,io,os
+          r={x[1]:x[2] for x in csv.reader(open(g('google/fleurs','data/ckb_iq/test.tsv',repo_type='dataset'),encoding='utf-8'),delimiter='\t',quoting=csv.QUOTE_NONE)}
+          t=tarfile.open(g('google/fleurs','data/ckb_iq/audio/test.tar.gz',repo_type='dataset'))
+          m=min((m for m in t if os.path.basename(m.name) in r and r[os.path.basename(m.name)].startswith('توێژینەوەی سەدەی')),key=lambda m:m.size)
+          import soundfile as sf
+          a,s=sf.read(io.BytesIO(t.extractfile(m).read()));sf.write('up/voice-test.wav',a,s,subtype='PCM_16')
+          P
+          gh release create kopikar-voice-1 up/* --latest=false --title "مۆدێلی دەنگی کوردی بۆ کۆپیکار" --notes "Omnilingual ASR 300M CTC by Meta (Apache 2.0), int8 ONNX export by k2-fsa/sherpa-onnx, unchanged. voice-test.wav: Google FLEURS (CC BY 4.0)."
+          echo "::notice title=sums::$(sha256sum up/* | tr '\n' ';') $(stat -c '%n %s' up/* | tr '\n' ';')"
+        env: { GH_TOKEN: '${{ github.token }}' }
