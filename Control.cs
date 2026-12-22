@@ -194,6 +194,7 @@ namespace Kopikar
             protected override void OnSourceInitialized(EventArgs e) { base.OnSourceInitialized(e); Desk.Quiet(this, true); }
         }
         static Sheet sheet; static Dictionary<int, Rect> spots = new Dictionary<int, Rect>(); static bool grid; static Rect cell; static int turn;
+        public static int At(Rect r) => spots.FirstOrDefault(p => p.Value.Contains(new Point(r.X + r.Width / 2, r.Y + r.Height / 2))).Key;
         public static bool On => sheet != null; public static int Count => spots.Count;
         public static void Clear() { turn++; sheet?.Close(); sheet = null; spots.Clear(); grid = false; }
         static double Scale => System.Windows.Forms.SystemInformation.VirtualScreen.Width / SystemParameters.VirtualScreenWidth;
@@ -205,7 +206,7 @@ namespace Kopikar
         {
             Clear(); int me = turn; var h = Desk.Target; if (h == IntPtr.Zero) { HandsFree.Tell("هیچ بەرنامەیەک لە پێشەوە نییە"); return; }
             HandsFree.Tell("دەگەڕێم بۆ دوگمەکان…"); var work = Task.Run(() => Look(h)); var done = await Task.WhenAny(work, Task.Delay(6000)); if (me != turn) return;
-            var r = done == work && !work.IsFaulted ? work.Result : new List<Rect>(); if (r.Count == 0) { Grid(); return; }
+            var r = done == work && !work.IsFaulted ? work.Result : new List<Rect>(); if (work.IsFaulted) App.Log(work.Exception); if (r.Count == 0) { Grid(); return; }
             foreach (var (n, b) in Names().Zip(r, (n, b) => (n, b))) spots[n] = b; Draw(); HandsFree.Tell("ژمارەکە بڵێ" + (r.Count > spots.Count ? "  ·  بۆ ئەوانی تر «خانەکان» بڵێ" : ""));
         }
         public static List<Rect> Look(IntPtr h)
@@ -213,7 +214,9 @@ namespace Kopikar
             var kinds = new[] { ControlType.Button, ControlType.Hyperlink, ControlType.MenuItem, ControlType.TabItem, ControlType.Edit, ControlType.CheckBox, ControlType.ComboBox, ControlType.RadioButton, ControlType.ListItem, ControlType.SplitButton, ControlType.TreeItem };
             var want = new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty, false), new PropertyCondition(AutomationElement.IsEnabledProperty, true), new OrCondition(kinds.Select(k => (Condition)new PropertyCondition(AutomationElement.ControlTypeProperty, k)).ToArray()));
             var cache = new CacheRequest { AutomationElementMode = AutomationElementMode.None }; cache.Add(AutomationElement.BoundingRectangleProperty); var o = new List<Rect>();
-            using (cache.Activate()) { var root = AutomationElement.FromHandle(h); var all = root.FindAll(TreeScope.Descendants, want); var frame = root.Cached.BoundingRectangle; foreach (AutomationElement e in all) { var b = e.Cached.BoundingRectangle; if (b.IsEmpty || b.Width < 6 || b.Height < 6) continue; b.Intersect(frame); if (b.IsEmpty || b.Width < 6 || b.Height < 6 || o.Any(x => Math.Abs(x.X + x.Width / 2 - b.X - b.Width / 2) + Math.Abs(x.Y + x.Height / 2 - b.Y - b.Height / 2) < 10)) continue; o.Add(b); } }
+            // the window frame is asked for on its own: Windows refuses it together with the search
+            var frame = AutomationElement.FromHandle(h).Current.BoundingRectangle;
+            using (cache.Activate()) { var root = AutomationElement.FromHandle(h); var all = root.FindAll(TreeScope.Descendants, want); foreach (AutomationElement e in all) { var b = e.Cached.BoundingRectangle; if (b.IsEmpty || b.Width < 6 || b.Height < 6) continue; b.Intersect(frame); if (b.IsEmpty || b.Width < 6 || b.Height < 6 || o.Any(x => Math.Abs(x.X + x.Width / 2 - b.X - b.Width / 2) + Math.Abs(x.Y + x.Height / 2 - b.Y - b.Height / 2) < 10)) continue; o.Add(b); } }
             return o.OrderBy(b => Math.Round(b.Y / 24)).ThenBy(b => b.X).ToList();
         }
         public static void Grid() { Clear(); grid = true; var s = System.Windows.Forms.Screen.PrimaryScreen.Bounds; cell = new Rect(s.X, s.Y, s.Width, s.Height); Cells(); HandsFree.Tell("خانەیەک بڵێ (1 تا 9)، ئینجا «کلیک»"); }
@@ -285,7 +288,7 @@ namespace Kopikar
         static void Show(string s) { if (bar == null) { bar = new Bar(); bar.Show(); } bar.More.Children.Clear(); bar.Text.Text = s; }
         public static void Tell(string s)
         {
-            Show(s); if (idle == null) { idle = new DispatcherTimer { Interval = TimeSpan.FromSeconds(7) }; idle.Tick += (a, b) => { idle.Stop(); if (waiting != null || Marks.On) return; if (On) Show(Idle); else { bar?.Close(); bar = null; } }; } idle.Stop(); idle.Start();
+            Show(s); bar.Topmost = false; bar.Topmost = true; if (idle == null) { idle = new DispatcherTimer { Interval = TimeSpan.FromSeconds(7) }; idle.Tick += (a, b) => { idle.Stop(); if (waiting != null || Marks.On) return; if (On) Show(Idle); else { bar?.Close(); bar = null; } }; } idle.Stop(); idle.Start();
         }
         static async Task Hear(float[] a)
         {

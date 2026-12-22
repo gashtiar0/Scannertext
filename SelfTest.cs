@@ -10,7 +10,9 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using System.Windows.Automation;
 using GdiBitmap = System.Drawing.Bitmap;
+using Image = System.Windows.Controls.Image;
 
 namespace Kopikar
 {
@@ -125,7 +127,10 @@ namespace Kopikar
             // a real program: type, count its buttons, click by number, close
             var file = Path.Combine(dir, "data", "note.txt"); File.WriteAllText(file, ""); var np = Process.Start(new ProcessStartInfo("notepad.exe", "\"" + file + "\"") { UseShellExecute = true }); Desk.Watch(); for (int i = 0; i < 40 && Desk.Title(Desk.Target).IndexOf("note", StringComparison.OrdinalIgnoreCase) < 0; i++) Wait(300);
             log.AppendLine("front: " + Desk.Title(Desk.Target)); HandsFree.Obey("کۆپیکار بنووسە سڵاو چۆنی"); Wait(900); HandsFree.Obey("سەیڤ بکە"); Wait(1800); Check("typed and saved", File.ReadAllText(file), "سڵاو چۆنی");
-            HandsFree.Obey("کۆپیکار ژمارەکان"); for (int i = 0; i < 24 && !Marks.On; i++) Wait(300); Check("marks", (Marks.Count >= 3).ToString(), "True"); log.AppendLine("marks " + Marks.Count); Screen("marks"); HandsFree.Obey("نا"); Check("marks gone", Marks.On.ToString(), "False");
+            var clock = Stopwatch.StartNew(); var look = Task.Run(() => Marks.Look(Desk.Target)); try { Until(look); log.AppendLine("buttons found " + look.Result.Count + " in " + clock.ElapsedMilliseconds + "ms"); } catch (Exception e) { log.AppendLine("LOOK " + e.GetBaseException()); } Check("sees buttons", (!look.IsFaulted && look.Result.Count >= 6).ToString(), "True");
+            HandsFree.Obey("کۆپیکار ژمارەکان"); for (int i = 0; i < 24 && !Marks.On; i++) Wait(300); Check("marks", (Marks.Count == look.Result.Count).ToString(), "True"); log.AppendLine("marks " + Marks.Count); Screen("marks"); HandsFree.Obey("نا"); Check("marks gone", Marks.On.ToString(), "False");
+            // click the "maximise" button by saying its number
+            HandsFree.Obey("کۆپیکار ژمارەکان"); for (int i = 0; i < 24 && !Marks.On; i++) Wait(300); var before = AutomationElement.FromHandle(Desk.Target).Current.BoundingRectangle; var max = AutomationElement.FromHandle(Desk.Target).FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, "Maximize")); int at = max == null ? 0 : Marks.At(max.Current.BoundingRectangle); HandsFree.Obey(at.ToString()); Wait(1200); var after = AutomationElement.FromHandle(Desk.Target).Current.BoundingRectangle; Check("click by number " + at, (after.Width > before.Width).ToString(), "True");
             HandsFree.Obey("کۆپیکار خانەکان"); HandsFree.Obey("پێنج"); Wait(300); Screen("grid"); HandsFree.Obey("کلیک"); Check("grid gone", Marks.On.ToString(), "False"); Wait(500); HandsFree.Obey("کۆپیکار دایبخە"); Wait(2500); np = null; Check("closed", (Desk.Find("note") == IntPtr.Zero).ToString(), "True");
             HandsFree.Obey("کۆپیکار کۆمپیوتەرەکە بکوژێنەوە"); Wait(300); Screen("ask"); HandsFree.Obey("نا"); var w = new ControlWindow(); w.Show(); Shot(w, "control"); w.Close();
         }
