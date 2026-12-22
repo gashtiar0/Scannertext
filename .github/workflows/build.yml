@@ -1,0 +1,51 @@
+name: Build Kopikar for Windows
+on:
+  push:
+    branches: [kopikar-pc]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          dotnet build Kopikar.csproj -c Release -o out -p:Version=1.0.${{ github.run_number }} 2>&1 | Tee-Object build.log
+          if ($LASTEXITCODE) { exit 1 }
+          foreach ($d in 'vcruntime140.dll','vcruntime140_1.dll','msvcp140.dll') { Copy-Item "$env:WINDIR\System32\$d" out }
+          Remove-Item out\x86 -Recurse -Force -ErrorAction SilentlyContinue
+      - name: Test on Windows
+        run: |
+          $p = Start-Process out\Kopikar.exe -ArgumentList '--selftest','shots' -PassThru
+          if (-not $p.WaitForExit(150000)) { $p.Kill(); 'timed out' | Tee-Object build.log; exit 1 }
+          Get-Content shots\log.txt -Encoding utf8 | Tee-Object build.log
+          if ($p.ExitCode) { exit 1 }
+      - name: Installer
+        run: |
+          $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc /Q "/DVer=1.0.${{ github.run_number }}" setup.iss 2>&1 | Tee-Object build.log
+          if ($LASTEXITCODE) { exit 1 }
+          Start-Process .\KopikarSetup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\Kopikar\Kopikar.exe"
+          if (-not (Test-Path $exe)) { 'not installed' | Tee-Object build.log; exit 1 }
+          $p = Start-Process $exe -PassThru; Start-Sleep 8
+          if ($p.HasExited) { "closed by itself: $($p.ExitCode)" | Tee-Object build.log; exit 1 }
+          Get-Content "$env:APPDATA\Kopikar\errors.txt" -ErrorAction SilentlyContinue | Tee-Object build.log
+          Stop-Process $p
+      - name: Report
+        if: always()
+        run: |
+          $lines = Get-Content build.log -Encoding utf8 -ErrorAction SilentlyContinue
+          $t = (($lines | Select-String 'error' | Select-Object -Unique -First 25) + ($lines | Select-Object -Last 25) + (Get-Content shots\log.txt -Encoding utf8 -ErrorAction SilentlyContinue)) -join "`n"
+          $t = $t.Substring(0, [Math]::Min(6000, $t.Length)).Replace('%','%25').Replace("`r",'').Replace("`n",'%0A')
+          Write-Output "::notice title=Log::$t"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: shots, if-no-files-found: ignore }
+      - run: gh release create "kopikarpc-v1.0.${{ github.run_number }}" KopikarSetup.exe --latest=false --title "کۆپیکار بۆ کۆمپیوتەر v1.0.${{ github.run_number }}" --notes "Windows 10 / 11 (64-bit)" --target "$env:GITHUB_SHA"
+        env:
+          GH_TOKEN: ${{ github.token }}
