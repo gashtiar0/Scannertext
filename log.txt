@@ -1,0 +1,164 @@
+weights ['README.md', 'LICENSE', 'cosyvoice3_sorani_flow_best_step2300.yaml', '.gitattributes', 'cosyvoice3_sorani_flow_best_step2300.pt', 'cosyvoice3_sorani_lora_refined_best.pt', '.gitignore', 'app.py', 'samples', '.cache', 'assets', 'sorani', 'infer.py']
+#!/usr/bin/env python3
+"""RegaLabs-TTS: Direct Hugging Face Sorani Text-to-Speech Inference Script."""
+
+import argparse
+import sys
+import os
+from pathlib import Path
+import torch
+import soundfile as sf
+
+def parse_args():
+    parser = argparse.ArgumentParser(description="RegaLabs-TTS Sorani Speech Synthesis")
+    parser.add_argument("--text", required=True, help="Sorani text to synthesize")
+    parser.add_argument("--prompt-wav", required=True, help="Path to reference audio WAV")
+    parser.add_argument("--prompt-text", required=True, help="Transcript of reference audio prompt")
+    parser.add_argument("--flow-checkpoint", default=str(Path(__file__).parent / "cosyvoice3_sorani_flow_best_step2300.pt"), help="Path to flow checkpoint")
+    parser.add_argument("--adapter", default=str(Path(__file__).parent / "cosyvoice3_sorani_lora_refined_best.pt"), help="Path to the Sorani LLM LoRA adapter (.pt)")
+    parser.add_argument("--base-model", default="FunAudioLLM/Fun-CosyVoice3-0.5B-2512", help="Hugging Face base model ID")
+    parser.add_argument("--out", default="output_sorani.wav", help="Output WAV path")
+    parser.add_argument("--cosyvoice-repo", default=os.environ.get("COSYVOICE_REPO", "./CosyVoice"), help="Path to cloned CosyVoice repo")
+    return parser.parse_args()
+
+def main():
+    args = parse_args()
+    
+    repo = Path(args.cosyvoice_repo).resolve()
+    if not repo.exists():
+        print(f"Error: CosyVoice engine directory not found at {repo}.", file=sys.stderr)
+        print("Please clone CosyVoice: git clone --recursive https://github.com/FunAudioLLM/CosyVoice.git", file=sys.stderr)
+        sys.exit(1)
+        
+    sys.path.insert(0, str(repo))
+    matcha_path = repo / "third_party" / "Matcha-TTS"
+    if matcha_path.exists():
+        sys.path.insert(0, str(matcha_path))
+        
+    sys.path.insert(0, str(Path(__file__).parent))
+    from sorani.frontend import normalize_sorani_text
+    from sorani.censor import verify_checkpoint
+
+    from cosyvoice.cli.cosyvoice import CosyVoice3
+    
+    print(f"Loading base model: {args.base_model}...")
+    cosyvoice = CosyVoice3(args.base_model, fp16=torch.cuda.is_available())
+
+    adapter = Path(args.adapter)
+    if adapter.exists():
+        from cosyvoice.utils.lora import inject_lora, load_lora_state_dict
+        llm = cosyvoice.model.llm
+        target_count = inject_lora(llm, rank=16, alpha=32.0, dropout=0.05)
+        load_lora_state_dict(
+            llm, torch.load(adapter, map_location="cpu", weights_only=False)
+        )
+        llm.to(cosyvoice.model.device).eval()
+        print(f"Loaded RegaLabs-TTS Sorani LLM adapter ({target_count} projections).")
+    elif str(adapter) != str(Path(__file__).parent / "cosyvoice3_sorani_lora_refined_best.pt"):
+        print(f"Warning: adapter not found at {adapter}; continuing without LLM adapter.", file=sys.stderr)
+    
+    verify_checkpoint(args.flow_checkpoint)
+    print(f"Loading RegaLabs-TTS Sorani flow checkpoint: {args.flow_checkpoint}...")
+    flow_state = torch.load(args.flow_checkpoint, map_location="cpu", weights_only=False)
+    if isinstance(flow_state, dict):
+        for key in ("model", "state_dict", "flow"):
+            nested = flow_state.get(key)
+            if isinstance(nested, dict):
+                flow_state = nested
+                break
+        flow_state = {k: v for k, v in flow_state.items() if isinstance(k, str) and isinstance(v, torch.Tensor)}
+        
+    cosyvoice.model.flow.load_state_dict(flow_state, strict=False)
+    cosyvoice.model.flow.to(cosyvoice.model.device).eval()
+    
+    print(f"Synthesizing Sorani text: '{args.text}'...")
+    clean_text = normalize_sorani_text(args.text)
+    clean_prompt_text = normalize_sorani_text(args.prompt_text)
+    if "<|endofprompt|>" not in clean_prompt_text:
+        clean_prompt_text = f"You are a helpful assistant.<|endofprompt|> {clean_prompt_text}"
+    pieces = []
+    with torch.inference_mode():
+        for output in cosyvoice.inference_zero_shot(
+            clean_text,
+            clean_prompt_text,
+            args.prompt_wav,
+            stream=False,
+            text_frontend=False,
+        ):
+            pieces.append(output["tts_speech"].detach().cpu())
+            
+    if not pieces:
+        raise RuntimeError("No audio output returned.")
+        
+    speech = torch.cat(pieces, dim=1).squeeze(0).numpy()
+    out_path = Path(args.out)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    sf.write(out_path, speech, cosyvoice.sample_rate, subtype="PCM_16")
+    print(f"✅ Audio generated successfully: {out_path}")
+
+if __name__ == "__main__":
+    main()
+
+adapter 336 ['llm.model.model.layers.0.self_attn.q_proj.lora_A', 'llm.model.model.layers.0.self_attn.q_proj.lora_B', 'llm.model.model.layers.0.self_attn.k_proj.lora_A', 'llm.model.model.layers.0.self_attn.k_proj.lora_B'] [(16, 896), (896, 16), (16, 896), (128, 16)]
+merged 168 of 168
+flow 0 0
+am_michael 0 0 2.52s cer 0.06 at 22 ینتەرنێتت تەواو بوو
+am_michael 1 0 1.72s cer 0.57 at 40 grانه خمnن بet
+am_michael 2 0 2.12s cer 1.00 at 60 frmo sim kerdiki nue
+am_michael 3 0 2.32s cer 1.00 at 81 le galdo mang internet
+am_michael 4 0 3.20s cer 0.30 at 105 بتنهیاو تنیا هەفدە هزار
+am_michael 5 0 3.20s cer 0.04 at 129 ئێستا لە دوکانی مۆبایلی دوبرا
+af_heart 0 0 1.72s cer 0.11 at 147 ینتەرنێتە تەواو بوو
+af_heart 1 0 2.00s cer 1.21 at 165 krana hammant nabet
+af_heart 2 0 1.84s cer 1.00 at 183 formu sim gadekinuja
+af_heart 3 0 2.00s cer 1.00 at 201 lagaldu mong internet
+af_heart 4 0 2.48s cer 0.65 at 221 btنهياو tnyا هفda هزار
+af_heart 5 0 2.32s cer 0.19 at 240 استا له دوکانی موبایلی دوبرا
+am_michael 0 1 2.16s cer 1.00 at 260 internety tewaubu
+am_michael 1 1 2.24s cer 1.14 at 280 grana chamyn nybět
+am_michael 2 1 2.28s cer 0.21 at 301 فرموو سیمکەردێکی نوویێ
+am_michael 3 1 2.16s cer 1.00 at 320 lagal do mang internet
+am_michael 4 1 3.32s cer 0.22 at 345 به تەنهی و تەنیا هەفدا هەزار
+am_michael 5 1 2.48s cer 0.04 at 367 ئێستا لە دووکانی مۆبایلی دووبرا
+af_heart 0 1 2.00s cer 1.00 at 386 interneted tawaubo
+af_heart 1 1 1.60s cer 1.00 at 403 krana hmnaബet
+af_heart 2 1 2.04s cer 1.00 at 422 fermu simkadeki nwe
+af_heart 3 1 1.84s cer 1.00 at 440 lygal do mang internet
+af_heart 4 1 3.32s cer 0.39 at 463 ب تنیاو تنیا هفده هزار
+af_heart 5 1 2.52s cer 1.00 at 484 esta le ducanimo bali dubra
+am_michael 0 2 2.40s cer 0.61 at 505 intرnetة تواوبو
+am_michael 1 2 2.20s cer 0.43 at 525 گرانا همند نهبێت
+am_michael 2 2 3.12s cer 0.11 at 550 فرمو سیمکاردێکی نوێ
+am_michael 3 2 2.24s cer 0.05 at 571 لە گەڵدوو مانگ ینتەرنێت
+am_michael 4 2 3.04s cer 0.48 at 595 ب تنهییە و تنیا هفد هزار
+am_michael 5 2 3.04s cer 0.15 at 618 هێسا لە دوکانی موبایلی دوبرا
+af_heart 0 2 1.96s cer 0.50 at 637 انترنt توابو
+af_heart 1 2 1.88s cer 1.07 at 655 ഗrana hemnd് nebet
+af_heart 2 2 2.12s cer 0.84 at 674 firmو simkarدeki nوê
+af_heart 3 2 1.96s cer 1.00 at 692 lagal dumang internet
+af_heart 4 2 2.44s cer 0.22 at 713 بە تەنهاو تهنیا هەفده هزار
+af_heart 5 2 2.28s cer 0.04 at 733 ئێستا لە دووكانی مۆبایلی دووبرا
+am_michael 0 3 2.20s cer 0.83 at 753 ainternete taوaوbو
+am_michael 1 3 2.96s cer 0.36 at 777 كرانه خمدنهبێت
+am_michael 2 3 2.60s cer 0.84 at 799 fermo simkاrdêkی nوê
+am_michael 3 3 2.40s cer 0.05 at 820 لە گەڵدوو مانگ ینتەرنێت
+am_michael 4 3 3.48s cer 0.39 at 846 بە تنهییو تەنییا هفدهزار
+am_michael 5 3 2.80s cer 0.08 at 869 ئێستا له دوکانی مۆبایلی دوبرا
+af_heart 0 3 2.04s cer 1.00 at 888 internetet tewoubo
+af_heart 1 3 1.88s cer 1.07 at 906 grana chamd nabet
+af_heart 2 3 2.36s cer 0.16 at 927 فرمو سیمکار دکینوێ
+af_heart 3 3 1.80s cer 1.00 at 945 legal domang internet
+af_heart 4 3 2.64s cer 0.35 at 967 به تنهیاو تنیا ههفدههەزار
+af_heart 5 3 2.60s cer 0.19 at 988 عستا له دوکانی موبایلی دوبرا
+am_michael 0 4 2.64s cer 0.83 at 1010 intرnetd تwاubo
+am_michael 1 4 2.00s cer 0.50 at 1031 grانا خمد نبيت
+am_michael 2 4 3.28s cer 1.00 at 1056 fermo sim aderki nue
+am_michael 3 4 2.00s cer 0.14 at 1076 لە گڵد و مانگ ینتەرنێت
+am_michael 4 4 3.52s cer 0.26 at 1102 بە تەنیها وا تەنیا هەفدا هزار
+am_michael 5 4 3.56s cer 0.12 at 1129 ئیستا له دووکانی مۆبایلی دووبرا
+af_heart 0 4 2.48s cer 0.94 at 1149 interlitt tوubo
+af_heart 1 4 1.48s cer 0.43 at 1166 كرانه همدنبێت
+af_heart 2 4 2.68s cer 1.00 at 1188 fermo sim gardeki nue
+af_heart 3 4 1.88s cer 1.00 at 1206 legal do mang internet
+af_heart 4 4 2.56s cer 0.30 at 1227 بهتەنهی و تنیا هەفدا هزار
+af_heart 5 4 2.68s cer 0.23 at 1249 استا ل دوکانی موبیلی دوبرا

@@ -1,0 +1,150 @@
+100%|██████████| 1/1 [00:18<00:00, 18.35s/it]100%|██████████| 1/1 [00:18<00:00, 18.35s/it]
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:170 Creating a resampler:
+   in_sample_rate: 24000
+   output_sample_rate: 16000
+
+af_heart 1 3 1.88s cer 1.07 at 906 grana chamd nabet
+  0%|          | 0/1 [00:00<?, ?it/s]2026-12-22 22:29:12,205 WARNING synthesis text فەرموو! سیمکاردێکی نوێ. too short than prompt text You are a helpful assistant.<|endofprompt|> Hey, listen to this! We have a brand new offer for you today, and it is really something special. Come and get yours now!, this may lead to bad performance
+2026-12-22 22:29:12,851 INFO synthesis text فەرموو! سیمکاردێکی نوێ.
+2026-12-22 22:29:32,547 INFO yield speech len 2.36, rtf 8.345746791968912
+100%|██████████| 1/1 [00:20<00:00, 20.34s/it]100%|██████████| 1/1 [00:20<00:00, 20.34s/it]
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:170 Creating a resampler:
+   in_sample_rate: 24000
+   output_sample_rate: 16000
+
+af_heart 2 3 2.36s cer 0.16 at 927 فرمو سیمکار دکینوێ
+  0%|          | 0/1 [00:00<?, ?it/s]2026-12-22 22:29:32,956 WARNING synthesis text لەگەڵ دوو مانگ ئینتەرنێت. too short than prompt text You are a helpful assistant.<|endofprompt|> Hey, listen to this! We have a brand new offer for you today, and it is really something special. Come and get yours now!, this may lead to bad performance
+2026-12-22 22:29:33,591 INFO synthesis text لەگەڵ دوو مانگ ئینتەرنێت.
+2026-12-22 22:29:50,642 INFO yield speech len 1.8, rtf 9.4726034005483
+100%|██████████| 1/1 [00:17<00:00, 17.69s/it]100%|██████████| 1/1 [00:17<00:00, 17.69s/it]
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:170 Creating a resampler:
+   in_sample_rate: 24000
+   output_sample_rate: 16000
+
+af_heart 3 3 1.80s cer 1.00 at 945 legal domang internet
+  0%|          | 0/1 [00:00<?, ?it/s]2026-12-22 22:29:50,935 WARNING synthesis text بە تەنها و تەنیا، حەڤدە هەزار! too short than prompt text You are a helpful assistant.<|endofprompt|> Hey, listen to this! We have a brand new offer for you today, and it is really something special. Come and get yours now!, this may lead to bad performance
+2026-12-22 22:29:51,594 INFO synthesis text بە تەنها و تەنیا، حەڤدە هەزار!
+2026-12-22 22:30:12,073 INFO yield speech len 2.64, rtf 7.757191585771965
+100%|██████████| 1/1 [00:21<00:00, 21.14s/it]100%|██████████| 1/1 [00:21<00:00, 21.14s/it]
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:170 Creating a resampler:
+   in_sample_rate: 24000
+   output_sample_rate: 16000
+
+af_heart 4 3 2.64s cer 0.35 at 967 به تنهیاو تنیا ههفدههەزار
+  0%|          | 0/1 [00:00<?, ?it/s]2026-12-22 22:30:12,466 WARNING synthesis text ئێستا لە دوکانی مۆبایلی دووبرا. too short than prompt text You are a helpful assistant.<|endofprompt|> Hey, listen to this! We have a brand new offer for you today, and it is really something special. Come and get yours now!, this may lead to bad performance
+2026-12-22 22:30:13,118 INFO synthesis text ئێستا لە دوکانی مۆبایلی دووبرا.
+2026-12-22 22:30:33,161 INFO yield speech len 2.6, rtf 7.709079247254591
+100%|██████████| 1/1 [00:20<00:00, 20.70s/it]100%|██████████| 1/1 [00:20<00:00, 20.70s/it]
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:170 Creating a resampler:
+   in_sample_rate: 24000
+   output_sample_rate: 16000
+
+af_heart 5 3 2.60s cer 0.19 at 988 عستا له دوکانی موبایلی دوبرا
+  0%|          | 0/1 [00:00<?, ?it/s]2026-12-22 22:30:33,606 WARNING synthesis text ئینتەرنێتت تەواو بوو؟ too short than prompt text You are a helpful assistant.<|endofprompt|> Hey, listen to this! We have a brand new offer for you today, and it is really something special. Come and get yours now!, this may lead to bad performance
+2026-12-22 22:30:34,313 INFO synthesis text ئینتەرنێتت تەواو بوو؟
+2026-12-22 22:30:55,698 INFO yield speech len 2.64, rtf 8.100356567989696
+100%|██████████| 1/1 [00:22<00:00, 22.09s/it]100%|██████████| 1/1 [00:22<00:00, 22.09s/it]
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:170 Creating a resampler:
+   in_sample_rate: 24000
+   output_sample_rate: 16000
+
+am_michael 0 4 2.64s cer 0.83 at 1010 intرnetd تwاubo
+  0%|          | 0/1 [00:00<?, ?it/s]2026-12-22 22:30:56,147 WARNING synthesis text گرانە؟ خەمت نەبێت! too short than prompt text You are a helpful assistant.<|endofprompt|> Hey, listen to this! We have a brand new offer for you today, and it is really something special. Come and get yours now!, this may lead to bad performance
+2026-12-22 22:30:56,844 INFO synthesis text گرانە؟ خەمت نەبێت!
+2026-12-22 22:31:15,951 INFO yield speech len 2.0, rtf 9.553606510162354
+100%|██████████| 1/1 [00:19<00:00, 19.80s/it]100%|██████████| 1/1 [00:19<00:00, 19.80s/it]
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:170 Creating a resampler:
+   in_sample_rate: 24000
+   output_sample_rate: 16000
+
+am_michael 1 4 2.00s cer 0.50 at 1031 grانا خمد نبيت
+  0%|          | 0/1 [00:00<?, ?it/s]2026-12-22 22:31:16,268 WARNING synthesis text فەرموو! سیمکاردێکی نوێ. too short than prompt text You are a helpful assistant.<|endofprompt|> Hey, listen to this! We have a brand new offer for you today, and it is really something special. Come and get yours now!, this may lead to bad performance
+2026-12-22 22:31:17,035 INFO synthesis text فەرموو! سیمکاردێکی نوێ.
+2026-12-22 22:31:41,038 INFO yield speech len 3.28, rtf 7.318130280913377
+100%|██████████| 1/1 [00:24<00:00, 24.77s/it]100%|██████████| 1/1 [00:24<00:00, 24.77s/it]
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:170 Creating a resampler:
+   in_sample_rate: 24000
+   output_sample_rate: 16000
+
+am_michael 2 4 3.28s cer 1.00 at 1056 fermo sim aderki nue
+  0%|          | 0/1 [00:00<?, ?it/s]2026-12-22 22:31:41,514 WARNING synthesis text لەگەڵ دوو مانگ ئینتەرنێت. too short than prompt text You are a helpful assistant.<|endofprompt|> Hey, listen to this! We have a brand new offer for you today, and it is really something special. Come and get yours now!, this may lead to bad performance
+2026-12-22 22:31:42,248 INFO synthesis text لەگەڵ دوو مانگ ئینتەرنێت.
+2026-12-22 22:32:01,223 INFO yield speech len 2.0, rtf 9.487554430961609
+100%|██████████| 1/1 [00:19<00:00, 19.71s/it]100%|██████████| 1/1 [00:19<00:00, 19.71s/it]
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:170 Creating a resampler:
+   in_sample_rate: 24000
+   output_sample_rate: 16000
+
+am_michael 3 4 2.00s cer 0.14 at 1076 لە گڵد و مانگ ینتەرنێت
+  0%|          | 0/1 [00:00<?, ?it/s]2026-12-22 22:32:01,540 WARNING synthesis text بە تەنها و تەنیا، حەڤدە هەزار! too short than prompt text You are a helpful assistant.<|endofprompt|> Hey, listen to this! We have a brand new offer for you today, and it is really something special. Come and get yours now!, this may lead to bad performance
+2026-12-22 22:32:02,411 INFO synthesis text بە تەنها و تەنیا، حەڤدە هەزار!
+2026-12-22 22:32:27,338 INFO yield speech len 3.52, rtf 7.081589915535667
+100%|██████████| 1/1 [00:25<00:00, 25.80s/it]100%|██████████| 1/1 [00:25<00:00, 25.80s/it]
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:170 Creating a resampler:
+   in_sample_rate: 24000
+   output_sample_rate: 16000
+
+am_michael 4 4 3.52s cer 0.26 at 1102 بە تەنیها وا تەنیا هەفدا هزار
+  0%|          | 0/1 [00:00<?, ?it/s]2026-12-22 22:32:27,823 WARNING synthesis text ئێستا لە دوکانی مۆبایلی دووبرا. too short than prompt text You are a helpful assistant.<|endofprompt|> Hey, listen to this! We have a brand new offer for you today, and it is really something special. Come and get yours now!, this may lead to bad performance
+2026-12-22 22:32:28,513 INFO synthesis text ئێستا لە دوکانی مۆبایلی دووبرا.
+2026-12-22 22:32:53,687 INFO yield speech len 3.56, rtf 7.071210762088218
+100%|██████████| 1/1 [00:25<00:00, 25.86s/it]100%|██████████| 1/1 [00:25<00:00, 25.86s/it]
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:170 Creating a resampler:
+   in_sample_rate: 24000
+   output_sample_rate: 16000
+
+am_michael 5 4 3.56s cer 0.12 at 1129 ئیستا له دووکانی مۆبایلی دووبرا
+  0%|          | 0/1 [00:00<?, ?it/s]2026-12-22 22:32:54,231 WARNING synthesis text ئینتەرنێتت تەواو بوو؟ too short than prompt text You are a helpful assistant.<|endofprompt|> Hey, listen to this! We have a brand new offer for you today, and it is really something special. Come and get yours now!, this may lead to bad performance
+2026-12-22 22:32:54,864 INFO synthesis text ئینتەرنێتت تەواو بوو؟
+2026-12-22 22:33:14,716 INFO yield speech len 2.48, rtf 8.004732862595588
+100%|██████████| 1/1 [00:20<00:00, 20.49s/it]100%|██████████| 1/1 [00:20<00:00, 20.49s/it]
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:170 Creating a resampler:
+   in_sample_rate: 24000
+   output_sample_rate: 16000
+
+af_heart 0 4 2.48s cer 0.94 at 1149 interlitt tوubo
+  0%|          | 0/1 [00:00<?, ?it/s]2026-12-22 22:33:15,083 WARNING synthesis text گرانە؟ خەمت نەبێت! too short than prompt text You are a helpful assistant.<|endofprompt|> Hey, listen to this! We have a brand new offer for you today, and it is really something special. Come and get yours now!, this may lead to bad performance
+2026-12-22 22:33:15,714 INFO synthesis text گرانە؟ خەمت نەبێت!
+2026-12-22 22:33:31,698 INFO yield speech len 1.48, rtf 10.79989768363334
+100%|██████████| 1/1 [00:16<00:00, 16.62s/it]100%|██████████| 1/1 [00:16<00:00, 16.62s/it]
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:170 Creating a resampler:
+   in_sample_rate: 24000
+   output_sample_rate: 16000
+
+af_heart 1 4 1.48s cer 0.43 at 1166 كرانه همدنبێت
+  0%|          | 0/1 [00:00<?, ?it/s]2026-12-22 22:33:32,023 WARNING synthesis text فەرموو! سیمکاردێکی نوێ. too short than prompt text You are a helpful assistant.<|endofprompt|> Hey, listen to this! We have a brand new offer for you today, and it is really something special. Come and get yours now!, this may lead to bad performance
+2026-12-22 22:33:32,663 INFO synthesis text فەرموو! سیمکاردێکی نوێ.
+2026-12-22 22:33:52,909 INFO yield speech len 2.68, rtf 7.554349703575248
+100%|██████████| 1/1 [00:20<00:00, 20.89s/it]100%|██████████| 1/1 [00:20<00:00, 20.89s/it]
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:170 Creating a resampler:
+   in_sample_rate: 24000
+   output_sample_rate: 16000
+
+af_heart 2 4 2.68s cer 1.00 at 1188 fermo sim gardeki nue
+  0%|          | 0/1 [00:00<?, ?it/s]2026-12-22 22:33:53,303 WARNING synthesis text لەگەڵ دوو مانگ ئینتەرنێت. too short than prompt text You are a helpful assistant.<|endofprompt|> Hey, listen to this! We have a brand new offer for you today, and it is really something special. Come and get yours now!, this may lead to bad performance
+2026-12-22 22:33:53,940 INFO synthesis text لەگەڵ دوو مانگ ئینتەرنێت.
+2026-12-22 22:34:11,571 INFO yield speech len 1.88, rtf 9.377787468281198
+100%|██████████| 1/1 [00:18<00:00, 18.27s/it]100%|██████████| 1/1 [00:18<00:00, 18.27s/it]
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:170 Creating a resampler:
+   in_sample_rate: 24000
+   output_sample_rate: 16000
+
+af_heart 3 4 1.88s cer 1.00 at 1206 legal do mang internet
+  0%|          | 0/1 [00:00<?, ?it/s]2026-12-22 22:34:11,878 WARNING synthesis text بە تەنها و تەنیا، حەڤدە هەزار! too short than prompt text You are a helpful assistant.<|endofprompt|> Hey, listen to this! We have a brand new offer for you today, and it is really something special. Come and get yours now!, this may lead to bad performance
+2026-12-22 22:34:12,563 INFO synthesis text بە تەنها و تەنیا، حەڤدە هەزار!
+2026-12-22 22:34:32,638 INFO yield speech len 2.56, rtf 7.841774169355631
+100%|██████████| 1/1 [00:20<00:00, 20.76s/it]100%|██████████| 1/1 [00:20<00:00, 20.76s/it]
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:170 Creating a resampler:
+   in_sample_rate: 24000
+   output_sample_rate: 16000
+
+af_heart 4 4 2.56s cer 0.30 at 1227 بهتەنهی و تنیا هەفدا هزار
+  0%|          | 0/1 [00:00<?, ?it/s]2026-12-22 22:34:33,021 WARNING synthesis text ئێستا لە دوکانی مۆبایلی دووبرا. too short than prompt text You are a helpful assistant.<|endofprompt|> Hey, listen to this! We have a brand new offer for you today, and it is really something special. Come and get yours now!, this may lead to bad performance
+2026-12-22 22:34:33,664 INFO synthesis text ئێستا لە دوکانی مۆبایلی دووبرا.
+2026-12-22 22:34:54,105 INFO yield speech len 2.68, rtf 7.627446704836034
+100%|██████████| 1/1 [00:21<00:00, 21.08s/it]100%|██████████| 1/1 [00:21<00:00, 21.08s/it]
+/project/sherpa-onnx/csrc/offline-stream.cc:AcceptWaveformImpl:170 Creating a resampler:
+   in_sample_rate: 24000
+   output_sample_rate: 16000
+
+af_heart 5 4 2.68s cer 0.23 at 1249 استا ل دوکانی موبیلی دوبرا
