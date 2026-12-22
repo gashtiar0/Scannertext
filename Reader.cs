@@ -56,11 +56,28 @@ namespace Kopikar
                 g.Clear(b.GetPixel(0, 0));
                 g.InterpolationMode = InterpolationMode.HighQualityBicubic;
                 g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                g.DrawImage(b, new Rectangle(pad, pad, w, h));
+                using (var look = new ImageAttributes())
+                {
+                    if (Dark(b))
+                    {
+                        // the models were made for dark letters on a light page
+                        var c = b.GetPixel(0, 0); g.Clear(Color.FromArgb(255 - c.R, 255 - c.G, 255 - c.B));
+                        look.SetColorMatrix(new ColorMatrix(new[] { new float[] { -1, 0, 0, 0, 0 }, new float[] { 0, -1, 0, 0, 0 }, new float[] { 0, 0, -1, 0, 0 }, new float[] { 0, 0, 0, 1, 0 }, new float[] { 1, 1, 1, 0, 1 } }));
+                    }
+                    look.SetWrapMode(WrapMode.TileFlipXY);
+                    g.DrawImage(b, new Rectangle(pad, pad, w, h), 0, 0, b.Width, b.Height, GraphicsUnit.Pixel, look);
+                }
             }
             o.SetResolution(300, 300);
             return ToPix(o);
             }
+        }
+
+        static bool Dark(Bitmap b)
+        {
+            double sum = 0; int n = 0;
+            for (int y = 0; y < b.Height; y += Math.Max(1, b.Height / 40)) for (int x = 0; x < b.Width; x += Math.Max(1, b.Width / 40)) { sum += b.GetPixel(x, y).GetBrightness(); n++; }
+            return sum / n < .4;
         }
 
         static Pix ToPix(Bitmap b)
@@ -152,6 +169,7 @@ namespace Kopikar
             if (lang != "en") Reread(pix, lines, "eng", l => TextTools.MostlyLatin(l.Text), 0);
             if (lang == "ku" || lang == "auto" && lines.Any(l => TextTools.LooksKurdish(l.Text)))
                 Reread(pix, lines, "ckb", l => TextTools.Latin(l.Text) <= 2, 25);
+            if (lang != "ar") foreach (var l in lines) if (TextTools.LooksKurdish(l.Text)) l.Text = TextTools.FixKurdish(l.Text);
             return lines.Where(l => l.Conf >= sure && TextTools.HasContent(l.Text)).ToList();
         }
 
