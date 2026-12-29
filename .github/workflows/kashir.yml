@@ -26,6 +26,15 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
+      # the signing key is never stored in this public repo: use the KASHIR_KEYSTORE secret if set, else make one for this build
+      - name: Signing key
+        shell: bash
+        env:
+          KS: ${{ secrets.KASHIR_KEYSTORE }}
+        run: |
+          if [ -n "$KS" ]; then echo "$KS" | base64 -d > kashir/app/kashir.jks
+          else keytool -genkeypair -keystore kashir/app/kashir.jks -storepass kashir12345 -keypass kashir12345 -alias kashir -keyalg RSA -keysize 2048 -validity 36500 -dname "CN=Kashir, O=Gashtiar, C=IQ"; fi
+
       - name: Build release APK
         shell: bash
         working-directory: kashir
