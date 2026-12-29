@@ -482,6 +482,77 @@ label.av{cursor:pointer}label.av:focus-within{outline:3px solid var(--acc);outli
 <div class="ov" id="ov"><div class="card md" id="md" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast" role="status"></div>
 
+<!-- ========== new look: warm paper, white cards, deep green ========== -->
+<style>
+:root{--bg:light-dark(#F5F3EE,#0E1311);--card:light-dark(#FFFFFF,#171E1B);--ink:light-dark(#1A1F1C,#EDF2EF);--mute:light-dark(#8B8F8A,#93A39C);--line:light-dark(#ECE8E0,#26312C);--t:#174A35;--td:light-dark(#174A35,#9FE0B8);--deep:#174A35;--acc:#FF4762;--red:#E5484D;--sh:0 2px 16px light-dark(rgba(30,40,35,.07),rgba(0,0,0,.35))}
+body{font-size:16px}
+.card{border:0;border-radius:24px;box-shadow:var(--sh)}
+button{border-radius:16px}
+input,select,textarea{border-radius:14px;border-color:var(--line);background:light-dark(#FAF9F6,#121815)}
+a.btn-wa,a.btn,a.btn-t{border-radius:16px}
+a.btn-t{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 14px;text-decoration:none;font-weight:700;background:var(--t);color:#fff}
+.btn-g{background:var(--card);border:1px solid var(--line)}
+.chips button{border:0;border-radius:99px;box-shadow:var(--sh);min-height:42px;padding:0 18px}
+.chips button[aria-pressed=true]{background:var(--deep);color:#fff}
+/* header: light, like the page */
+header{background:var(--bg);color:var(--ink)}
+.logo{background:var(--deep);color:#fff;border-radius:16px}
+.hd small,.sync{color:var(--mute);opacity:1}
+.bell{background:var(--card);color:var(--ink);box-shadow:var(--sh);border-radius:50%}
+nav button{background:transparent;color:var(--mute)}
+nav button[aria-current=true]{background:var(--deep);color:#fff}
+@media(min-width:1000px){
+ header{background:var(--card);box-shadow:var(--sh)}
+ .bell{border-radius:16px;box-shadow:none;background:var(--bg)}
+ nav button{color:var(--mute);border-radius:16px}
+ nav button:hover{background:var(--bg)}
+ nav button[aria-current=true]{background:var(--deep);color:#fff}
+}
+@media(max-width:699px){
+ nav{background:var(--card);box-shadow:0 -2px 18px light-dark(rgba(30,40,35,.08),rgba(0,0,0,.4));border-radius:24px 24px 0 0;padding-top:8px}
+ nav button{color:var(--mute);font-size:12px}
+ nav button[aria-current=true]{background:transparent;color:var(--ink);font-weight:800}
+ nav button[aria-current=true] svg.i{background:var(--deep);color:#fff;border-radius:12px;padding:5px;width:36px;height:30px}
+}
+/* stats */
+.stat{border-radius:22px}.stat.debt b{color:var(--acc)}
+/* cashier */
+.quick{background:var(--deep);border-radius:26px}
+.qb button{border-radius:16px}
+.qb button:active{background:#C9F2A8;color:var(--deep)}
+.qc input{border-radius:14px}
+.qc button{background:#C9F2A8;color:var(--deep)}
+.prod{border:0;border-radius:22px;box-shadow:var(--sh);align-items:center;text-align:center;padding:14px 10px 12px}
+.prod .ph{width:76%;aspect-ratio:1;border-radius:50%;box-shadow:0 0 0 7px light-dark(#FFF3D9,#2A2618);margin:6px auto 8px}
+.prod .n{font-size:15px}.prod .p{color:var(--mute);font-weight:700;font-size:14px}
+.cart{border-radius:26px}
+.ci{border-bottom-color:var(--line)}
+.qty button{border-radius:12px;border:0;background:var(--bg)}
+.tot b{font-size:32px}
+.pay button{min-height:58px;border-radius:18px;font-size:18px}
+@media(max-width:899px){.bar{background:var(--deep);border-radius:20px}}
+@media(max-width:699px){.prod{padding:10px 6px}.prod .ph{width:70%;box-shadow:0 0 0 5px light-dark(#FFF3D9,#2A2618)}}
+/* dialogs */
+#md{border-radius:28px}
+.cp-h .btn-t{background:#C9F2A8;color:var(--deep)}
+.cp-h .ivb{background:#fff;color:var(--deep);box-shadow:0 4px 14px rgba(0,0,0,.15)}
+.qc button{flex:none;padding:0 18px}
+@media(max-width:699px){.hd{flex-wrap:nowrap}.hd .sync{display:none}.hd>div:nth-child(2){flex:1}.bell{width:42px;min-height:42px}}
+/* invoice */
+.ivb{display:flex;flex-direction:column;align-items:center;gap:0;min-height:62px;margin-top:8px;font-size:17px}
+.ivb svg.i{display:none}.ivb small{font-weight:400;font-size:12px;opacity:.8}
+.ivh{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.ivh h3{margin:0;font-size:26px}.ivh small{color:var(--mute)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--card);box-shadow:var(--sh);border-radius:20px;padding:5px;margin:14px 0 10px}
+.seg button{background:transparent;color:var(--mute);border-radius:16px;min-height:46px;padding:0 4px;white-space:nowrap;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--deep);color:#fff}
+.ivs{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px}
+.ivs button{background:var(--card);box-shadow:var(--sh);border-radius:99px;white-space:nowrap;min-height:44px;padding:0 18px}
+.ivs button[aria-pressed=true]{background:var(--deep);color:#fff}
+.ivp{background:light-dark(#E9E6DF,#0B0F0D);border-radius:22px;padding:6px;margin:8px 0 12px;min-height:200px;display:grid;place-items:center}
+.ivp img{width:100%;max-width:460px;display:block;border-radius:16px}
+.iva{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.iva>*{min-height:56px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:17px;font-weight:700}
+</style>
 <script>
 {
 /* ===================== helpers ===================== */
@@ -506,7 +577,7 @@ const dueTxt=c=>{const n=dueDays(c);return n<0?'دواکەوتووە '+(-n)+' ڕ
 const DUEPICK=`<div class="chips dscr">${[1,2,3,4,5,6,7,10,14,15,20,21,30,45,60,90].map(n=>`<button type="button" data-dd="${n}" aria-pressed="false"><span class="num">${n}</span> ڕۆژ</button>`).join('')}</div><input id="ddue" type="date" class="num">`;
 const wirePick=()=>{const B=md.querySelectorAll('[data-dd]');B.forEach(b=>b.onclick=()=>{$('ddue').value=isoOf(Date.now()+b.dataset.dd*864e5);B.forEach(x=>x.setAttribute('aria-pressed',x===b))});$('ddue').addEventListener('input',()=>B.forEach(x=>x.setAttribute('aria-pressed','false')))};
 const isoDay=()=>isoOf(Date.now()); // today as YYYY-MM-DD (backup file names)
-const ICON={debt:'<path d="M12 5v14M5 12h14"/>',cash:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',pay:'<path d="M5 13l4 4L19 7"/>',doc:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',rcpt:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',pin:'<path d="M9 3h6l-1 7 3 3H7l3-3z"/><path d="M12 13v8"/>'};
+const ICON={debt:'<path d="M12 5v14M5 12h14"/>',cash:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',pay:'<path d="M5 13l4 4L19 7"/>',doc:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',rcpt:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',pin:'<path d="M9 3h6l-1 7 3 3H7l3-3z"/><path d="M12 13v8"/>',share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>',img:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',dl:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',print:'<path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/>'};
 const ic=k=>`<svg class="i" viewBox="0 0 24 24">${ICON[k]}</svg>`;
 
 /* ===================== state + storage ===================== */
@@ -722,6 +793,7 @@ function renderCust(){
     <div class="cp-bal"><small>${b>0?'قەرزی ئێستا':b<0?(isMut(c)?'ئێمە قەرزارین (دوای کەمکردنەوەی هەردوو لا)':'پارەی پێشەکی لای دوکانە (لە قەرزی داهاتوو دەبڕدرێت)'):'هیچ قەرزێکی نییە'}</small><b class="num ${b>0?'':'z'}">${c.cur==='usd'?usd(Math.abs(b)):fm(Math.abs(b))}</b></div>
     <div class="cp-acts"><button class="btn-a" data-adddebt="${esc(c.id)}">+ قەرز</button><button class="btn-t" data-pay="${esc(c.id)}">وەرگرتنی پارە</button>${waOk(c)?waA(c,remindMsg(c),waTarget(c).g?'گروپی وەتساپ':'وەتساپ'):'<button class="btn-g lite" data-editc="'+esc(c.id)+'">+ ژمارە بۆ وەتساپ</button>'}</div>
     <button class="full cp-due${c.due&&b>0&&dueDays(c)<=0?' over':''}" data-due="${esc(c.id)}">${ic('bell')}${c.due?'ئاگادارکردنەوە · <span class="num">'+esc(dd(dueT(c)))+'</span> · '+esc(dueTxt(c)):'ئاگادارکردنەوە · کەی قەرزەکە دەداتەوە؟'}</button>
+    <button class="btn-t full ivb" data-inv="${esc(c.id)}">${ic('rcpt')}وەسڵ · Invoice<small>چی بردووە و چەندی ماوە — وێنە، PDF، ناردن</small></button>
     <button class="btn-wa full" data-full="${esc(c.id)}">${ic('doc')}ناردنی حسابی کامڵ · <span class="num">${(c.cur==='usd'?usd:fm)(Math.abs(b))}</span></button>
   </div>
   ${mutHtml(c)}
@@ -1125,7 +1197,7 @@ function snapForm(img,live){
 /* ===================== backup / restore ===================== */
 const csv=rows=>'\ufeff'+rows.map(r=>r.map(v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')).join('\n');
 // file saves go through the Android app (it writes the file to Download)
-if(window.KashirApp)dl={save:({filename,data})=>new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{try{KashirApp.save(filename,filename.endsWith('.json')?'application/json':'text/csv',String(fr.result).split(',')[1]);res({status:'saved'})}catch(e){rej({code:'unavailable'})}};fr.onerror=()=>rej({code:'unavailable'});fr.readAsDataURL(new Blob([data]))})};
+if(window.KashirApp)dl={save:({filename,data})=>new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{try{KashirApp.save(filename,{json:'application/json',png:'image/png',pdf:'application/pdf'}[filename.split('.').pop()]||'text/csv',String(fr.result).split(',')[1]);res({status:'saved'})}catch(e){rej({code:'unavailable'})}};fr.onerror=()=>rej({code:'unavailable'});fr.readAsDataURL(new Blob([data]))})};
 else dl={save:async({filename,data})=>{const u=URL.createObjectURL(new Blob([data])),x=document.createElement('a');x.href=u;x.download=filename;document.body.appendChild(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return {status:'saved'}}};
 async function saveFile(name,data,mark){if(!dl)return;try{await dl.save({filename:name,data});if(mark)putCfg({lastBackup:Date.now()})}catch(e){if(e?.code!=='declined')toast('دابەزاندن نەکرا')}}
 $('bkJson').onclick=()=>saveFile(`kashir-backup-${isoDay()}.json`,JSON.stringify({app:'kashir',v:1,at:Date.now(),products:S.products,customers:S.customers,sales:S.sales,cfg:S.cfg}),true);
@@ -1140,6 +1212,102 @@ $('restore').addEventListener('change',async e=>{const f=e.target.files[0];e.tar
     for(const k of ['products','customers','sales'])for(const [id,o] of Object.entries(d[k])){if(!o||typeof o!=='object')continue;const v={...o,id};S[k][id]=v}
     if(d.cfg&&typeof d.cfg==='object')S.cfg={...S.cfg,shop:d.cfg.shop||S.cfg.shop,...(d.cfg.waMode?{waMode:d.cfg.waMode}:{}),...(d.cfg.usdMode?{usdMode:d.cfg.usdMode}:{}),...(d.cfg.usdMan?{usdMan:d.cfg.usdMan}:{})};
     saveLocal();render();toast('✓ داتاکان گەڕێندرانەوە')},'بەڵێ، بیگەڕێنەوە')});
+
+/* ===================== invoice: one receipt per customer (وەسڵ) ===================== */
+const INVK='pos-ckb-inv',INVS='pos-ckb-invs';
+const INV_ST=[['shop','کاغەزی دوکان'],['modern','مۆدێرن'],['dark','تاریک']],INV_RG=[['open','قەرزی ماوە'],['month','ئەم مانگە'],['all','هەموو']];
+const inv={id:null,range:'open',style:(()=>{try{return localStorage.getItem(INVS)||'shop'}catch(e){return 'shop'}})(),cv:null};
+const invNo=()=>{let n=0;try{n=+localStorage.getItem(INVK)||0}catch(e){}return n+1};
+const invBump=()=>{try{localStorage.setItem(INVK,invNo())}catch(e){}};
+const KIND={debt:'قەرز',cash:'نەقد',pay:'پارەدان',od:'قەرزی ئێمە',op:'پارەمان دا'};
+// the lines on the receipt: what the customer took (and paid) in the chosen range, oldest first
+function invData(c){
+  let ev=custEvents(c);
+  if(inv.range==='open'){const o=new Set(openItems(c).map(x=>(c.h||[]).indexOf(x)));ev=ev.filter(e=>e.hi!=null&&o.has(e.hi))}
+  else if(inv.range==='month'){const d=new Date(),m0=new Date(d.getFullYear(),d.getMonth(),1).getTime();ev=ev.filter(e=>e.t>=m0)}
+  ev=ev.slice().sort((a,b)=>a.t-b.t);
+  const rows=ev.map(e=>({name:e.items?.length?e.items.map(i=>i.name+(i.q>1?' ×'+i.q:'')).join('، '):(e.note||KIND[e.k]),sub:dd(e.t)+(e.items?.length||e.note&&e.note!==KIND[e.k]?' · '+KIND[e.k]:'')+(e.by?' · '+e.by:''),a:e.a,neg:e.k==='pay'||e.k==='od'}));
+  const s=k=>ev.filter(e=>k.includes(e.k)).reduce((a,e)=>a+e.a,0);
+  return {rows,debt:s(['debt','op']),cash:s(['cash']),pay:s(['pay','od']),bal:bal(c)};
+}
+const INV_TH={
+  shop:{out:'#E8E4DC',bg:'#FFFDF8',ink:'#1C1C1A',mute:'#8A877F',line:'#CFCAC0',bar:'#17191A',barInk:'#FFFFFF',barNum:'#C9F2A8',pay:'#1E8E5A'},
+  modern:{out:'#E4ECE8',bg:'#FFFFFF',ink:'#14211B',mute:'#7C8A84',line:'#DDE5E1',bar:'#174A35',barInk:'#FFFFFF',barNum:'#C9F2A8',pay:'#1E8E5A',head:'#174A35'},
+  dark:{out:'#0B0F0D',bg:'#18201C',ink:'#EEF3F0',mute:'#8FA199',line:'#34433C',bar:'#C9F2A8',barInk:'#18201C',barNum:'#18201C',pay:'#7EE0A8'}};
+async function invDraw(c){
+  try{await Promise.all([document.fonts.load('800 30px Vazirmatn'),document.fonts.load('600 20px Vazirmatn'),document.fonts.load('400 16px Vazirmatn')])}catch(e){}
+  const d=invData(c),T=INV_TH[inv.style]||INV_TH.shop,m=c.cur==='usd'?usd:fm,no=String(invNo()).padStart(5,'0');
+  const W=640,O=22,P=42,X0=O+P,X1=O+W-P,SC=2,F=(w,s)=>`${w} ${s}px Vazirmatn, Tahoma, sans-serif`;
+  const cv=document.createElement('canvas'),x=cv.getContext('2d');
+  const wrap=(t,font,max)=>{x.font=font;const L=[];let cur='';for(const w of String(t).split(/\s+/)){const n=cur?cur+' '+w:w;if(cur&&x.measureText(n).width>max){L.push(cur);cur=w}else cur=n}if(cur)L.push(cur);return L.length?L:['']};
+  // pass 1 measures, pass 2 draws
+  const pass=draw=>{let y=O+30;
+    const tx=(t,px,py,font,color,align='right',dir='rtl')=>{if(!draw)return;x.font=font;x.fillStyle=color;x.textAlign=align;x.direction=dir;x.textBaseline='alphabetic';x.fillText(t,px,py)};
+    const dash=()=>{if(draw){x.save();x.strokeStyle=T.line;x.lineWidth=1.5;x.setLineDash([7,6]);x.beginPath();x.moveTo(X0,y);x.lineTo(X1,y);x.stroke();x.restore()}};
+    if(T.head){if(draw){x.fillStyle=T.head;x.fillRect(O,O+14,W,150)}y=O+86;tx('وەسڵی کڕیار',O+W/2,y,F(800,36),'#fff','center');y+=38;tx(S.cfg.shop||'',O+W/2,y,F(500,18),'rgba(255,255,255,.8)','center');y+=72}
+    else{y+=40;tx('وەسڵی کڕیار',O+W/2,y,F(800,38),T.ink,'center');y+=34;tx(S.cfg.shop||'',O+W/2,y,F(500,18),T.mute,'center');y+=50}
+    tx('ژمارە',X1,y,F(500,16),T.mute);tx(no,X1-48,y,F(600,16),T.mute,'right','ltr');tx(when(Date.now()),X0,y,F(500,16),T.mute,'left','ltr');y+=34;
+    tx(cleanName(c.name),X1,y,F(700,22),T.ink);if(c.phone&&!/whatsapp/i.test(c.phone))tx(c.phone,X0,y,F(500,17),T.mute,'left','ltr');y+=22;
+    tx(INV_RG.find(r=>r[0]===inv.range)[1],X1,y+6,F(400,15),T.mute);y+=22;dash();y+=36;
+    if(!d.rows.length){tx('هیچ مامەڵەیەک نییە',O+W/2,y+6,F(500,18),T.mute,'center');y+=40}
+    for(const r of d.rows){const nl=wrap(r.name,F(600,21),W-2*P-190);
+      tx((r.neg?'−':'')+m(r.a),X0,y,F(700,21),r.neg?T.pay:T.ink,'left','ltr');
+      for(const l of nl){tx(l,X1,y,F(600,21),T.ink);y+=30}
+      tx(r.sub,X1,y-4,F(400,15),T.mute);y+=34}
+    y-=6;dash();y+=38;
+    const tl=(l,v,col)=>{tx(l,X1,y,F(500,18),T.mute);tx(v,X0,y,F(700,18),col||T.ink,'left','ltr');y+=34};
+    if(d.cash)tl('کڕین بە نەقد',m(d.cash));
+    tl('کۆی قەرز',m(d.debt));tl('پارەی دراو',(d.pay?'−':'')+m(d.pay),d.pay?T.pay:null);
+    y+=4;if(draw){x.fillStyle=T.bar;x.beginPath();x.roundRect(X0-14,y,X1-X0+28,80,18);x.fill()}
+    tx(d.bal<0?'پارەی پێشەکی':'قەرزی ماوە',X1,y+50,F(700,22),T.barInk);tx(m(Math.abs(d.bal)),X0+6,y+53,F(800,34),T.barNum,'left','ltr');y+=118;
+    // decorative barcode from the customer + number
+    if(draw){let h=0;for(const ch of c.id+no)h=(h*31+ch.charCodeAt(0))>>>0;let bx=O+W/2-150;x.fillStyle=T.ink;while(bx<O+W/2+150){h=(h*1103515245+12345)>>>0;const w=1+(h>>>28)%4;x.fillRect(bx,y,w,58);bx+=w+1+(h>>>24)%3}}
+    y+=84;tx((S.cfg.shop||'')+' · سوپاس بۆ متمانەت',O+W/2,y,F(500,15),T.mute,'center');y+=40;
+    return y};
+  const H=pass(false)+O;
+  cv.width=(W+2*O)*SC;cv.height=H*SC;x.scale(SC,SC);
+  x.fillStyle=T.out;x.fillRect(0,0,W+2*O,H);
+  // paper with zig-zag top and bottom
+  const z=W/54,top=O,bot=H-O;x.fillStyle=T.bg;x.beginPath();x.moveTo(O,top+z);
+  for(let px=O;px<O+W;px+=2*z){x.lineTo(px+z,top);x.lineTo(px+2*z,top+z)}
+  x.lineTo(O+W,bot-z);for(let px=O+W;px>O;px-=2*z){x.lineTo(px-z,bot);x.lineTo(px-2*z,bot-z)}x.closePath();x.fill();
+  pass(true);
+  return cv;
+}
+const invName=c=>'wasl-'+(cleanName(c.name).replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'')||'kryar')+'-'+isoDay();
+const invBlob=cv=>new Promise(r=>cv.toBlob(r,'image/png'));
+function invMsg(c){const d=invData(c),m=c.cur==='usd'?usd:fm;return `سڵاو ${cleanName(c.name)} 🌸\n🧾 وەسڵی ${S.cfg.shop} · ژمارە ${String(invNo()).padStart(5,'0')}\n━━━━━━━━━━\n`+d.rows.map((r,i)=>`${i+1}) ${r.sub.split(' · ')[0]} · ${r.name}: ${r.neg?'−':''}${m(r.a)}`).join('\n')+`\n━━━━━━━━━━\nکۆی قەرز: ${m(d.debt)}\nپارەی دراو: ${m(d.pay)}\n💰 ${d.bal<0?'پارەی پێشەکی':'قەرزی ماوە'}: ${m(Math.abs(d.bal))}\n\nسوپاس بۆ متمانەت 🙏`}
+async function invRefresh(){const c=S.customers[inv.id];if(!c||!$('ivimg'))return;
+  md.querySelectorAll('[data-ivr]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ivr===inv.range));
+  md.querySelectorAll('[data-ivs]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ivs===inv.style));
+  inv.cv=await invDraw(c);if($('ivimg'))$('ivimg').src=inv.cv.toDataURL('image/png');
+  const a=$('ivsend');if(a&&waOk(c)){const t=invMsg(c);a.href=waLink(c,t);a.dataset.copy=t}}
+function invoiceBox(id){const c=S.customers[id];if(!c)return;inv.id=id;inv.range=bal(c)>0?'open':'all';
+  modal(`<div class="ivh"><h3>وەسڵ</h3><small>${esc(cleanName(c.name))}</small></div>
+  <div class="seg">${INV_RG.map(([k,l])=>`<button data-ivr="${k}">${l}</button>`).join('')}</div>
+  <div class="ivs">${INV_ST.map(([k,l])=>`<button data-ivs="${k}">${l}</button>`).join('')}</div>
+  <div class="ivp"><img id="ivimg" alt="وەسڵی ${esc(cleanName(c.name))}"></div>
+  <div class="iva">${waOk(c)?`<a class="btn-t" id="ivsend" href="#" target="_blank" rel="noopener">${ic('share')}ناردن</a>`:`<button class="btn-t" id="ivsend">${ic('share')}ناردن</button>`}<button class="btn-g" id="ivpng">${ic('img')}وێنە</button><button class="btn-g" id="ivpdf">${ic('dl')}PDF</button>${window.KashirApp?'':`<button class="btn-g" id="ivprint">${ic('print')}چاپ</button>`}</div>
+  <button class="btn-g" data-close style="width:100%;margin-top:8px">داخستن</button>`);
+  const png=async()=>{if(!inv.cv)return;await saveFile(invName(c)+'.png',await invBlob(inv.cv));invBump()};
+  $('ivpng').onclick=png;
+  $('ivsend').onclick=async e=>{if(!inv.cv){e.preventDefault();return}
+    const f=new File([await invBlob(inv.cv)],invName(c)+'.png',{type:'image/png'});
+    if(!window.KashirApp&&navigator.canShare?.({files:[f]})){e.preventDefault();try{await navigator.share({files:[f]});invBump()}catch(x){}return}
+    // WhatsApp gets the written receipt; the picture is saved so it can be attached
+    if(!waOk(c)){copy(invMsg(c),'✓ نامەکە کۆپی کرا');}
+    png();toast('✓ وێنەی وەسڵ پاشەکەوتکرا — لە وەتساپ 📎 دابگرە و هاوپێچی بکە')};
+  $('ivpdf').onclick=async()=>{if(!inv.cv)return;try{
+    if(!window.jspdf)await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)});
+    const w=inv.cv.width/2,h=inv.cv.height/2,pdf=new window.jspdf.jsPDF({unit:'px',format:[w,h],orientation:h>w?'p':'l',hotfixes:['px_scaling']});
+    pdf.addImage(inv.cv.toDataURL('image/png'),'PNG',0,0,w,h);await saveFile(invName(c)+'.pdf',pdf.output('blob'));invBump()}catch(e){toast('PDF دروست نەکرا — ئینتەرنێت پێویستە')}};
+  if($('ivprint'))$('ivprint').onclick=()=>{if(!inv.cv)return;const f=document.createElement('iframe');f.style.cssText='position:fixed;width:0;height:0;border:0';document.body.appendChild(f);
+    f.contentDocument.write(`<html><body style="margin:0"><img src="${inv.cv.toDataURL('image/png')}" style="width:100%"></body></html>`);f.contentDocument.close();
+    setTimeout(()=>{f.contentWindow.print();invBump();setTimeout(()=>f.remove(),2000)},400)};
+  invRefresh()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ivr],[data-ivs],[data-inv]');if(!b)return;
+  if(b.dataset.inv){invoiceBox(b.dataset.inv);return}
+  if(b.dataset.ivr)inv.range=b.dataset.ivr;else{inv.style=b.dataset.ivs;try{localStorage.setItem(INVS,inv.style)}catch(x){}}invRefresh()});
 
 /* ===================== start ===================== */
 function loadLocal(){try{const v=JSON.parse(localStorage.getItem(LK));if(v)Object.assign(S,v)}catch(e){}
