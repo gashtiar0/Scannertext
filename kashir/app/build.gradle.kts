@@ -5,6 +5,8 @@ plugins {
 
 android {
     namespace = "com.gashtiar.kashir"
+    // the page built in, used only if the phone has never been online
+    sourceSets["main"].assets.srcDirs("../web")
     compileSdk = 35
 
     defaultConfig {

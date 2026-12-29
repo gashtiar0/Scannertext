@@ -37,21 +37,28 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.FileProvider
+import android.webkit.WebResourceResponse
+import java.io.ByteArrayInputStream
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
- * Kashir: a window onto the cashier system web page.
- * Everything (screens, features, data) comes from the site, so the app never needs an update.
- * The app only adds what a browser tab can't do well: WhatsApp links, camera photos, file saves, back button.
+ * Kashir: the cashier system, no sign-in.
+ * The page comes from GitHub (kashir/web/index.html) and is kept on the phone, so it opens offline too
+ * and every change to the page reaches the app by itself (on the next start). Data stays on this phone.
+ * The app adds what a page can't do: WhatsApp links, camera photos, file saves, the Hatwan dollar rate.
  */
 class MainActivity : Activity() {
 
     companion object {
-        const val HOME = "https://claude.ai/artifact/GAHsQHQEDcwk89gouicpwY"
+        const val HOME = "https://kashir.app/"
+        const val SRC = "https://raw.githubusercontent.com/gashtiar0/Scannertext/kashir-app/kashir/web/index.html"
+        const val HATWAN = "https://hatwan.co/"
         private const val REQ_FILE = 11
         private const val REQ_CAM_FOR_FILE = 12
         private const val REQ_CAM_FOR_PAGE = 13
-        private val INSIDE = listOf("claude.ai", "claudeusercontent.com", "anthropic.com", "accounts.google.com", "google.com", "gstatic.com", "apple.com")
+        private val INSIDE = listOf("kashir.app")
     }
 
     private lateinit var web: WebView
@@ -91,8 +98,6 @@ class MainActivity : Activity() {
             useWideViewPort = true
             cacheMode = WebSettings.LOAD_DEFAULT
             allowFileAccess = false
-            // look like a normal phone browser so sign-in pages accept it
-            userAgentString = userAgentString.replace("; wv", "").replace(Regex("Version/[\\d.]+ "), "")
         }
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
@@ -103,13 +108,23 @@ class MainActivity : Activity() {
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean = route(req.url)
 
+            // https://kashir.app/ is served from the copy kept on the phone
+            override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? {
+                val u = req.url
+                if (u.host != "kashir.app") return null
+                val path = u.path ?: "/"
+                if (path != "/" && path != "/index.html") return WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, ByteArrayInputStream(ByteArray(0)))
+                val html = pageHtml()
+                return WebResourceResponse("text/html", "utf-8", 200, "OK", mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(html))
+            }
+
             override fun onPageFinished(view: WebView, url: String?) {
                 CookieManager.getInstance().flush()
                 offline.visibility = View.GONE
             }
 
             override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
-                if (req.isForMainFrame && !online()) offline.visibility = View.VISIBLE
+                if (req.isForMainFrame) offline.visibility = View.VISIBLE
             }
         }
 
@@ -175,6 +190,48 @@ class MainActivity : Activity() {
         }
 
         if (savedInstanceState != null) web.restoreState(savedInstanceState) else web.loadUrl(HOME)
+        Thread { refreshPage() }.start()
+    }
+
+    // ---------- the page ----------
+    private val pageFile get() = File(filesDir, "index.html")
+
+    private fun okPage(b: ByteArray?) = b != null && b.size > 20000 && String(b, Charsets.UTF_8).let { it.contains("</html>") && it.contains("pos-ckb-v1") }
+
+    /** the kept copy; first start: download it, else the copy built into the app */
+    private fun pageHtml(): ByteArray {
+        try { pageFile.takeIf { it.exists() }?.readBytes()?.let { if (okPage(it)) return it } } catch (e: Exception) {}
+        download(SRC + "?t=" + System.currentTimeMillis())?.let { if (okPage(it)) { try { pageFile.writeBytes(it) } catch (e: Exception) {}; return it } }
+        return try { assets.open("index.html").use { it.readBytes() } } catch (e: Exception) {
+            "<meta charset=utf-8><body style='font-family:sans-serif;text-align:center;padding:40px' dir=rtl><h2>ئینتەرنێت نییە</h2><p>یەکەم جار ئینتەرنێت پێویستە.</p>".toByteArray()
+        }
+    }
+
+    /** fetch the newest page in the background; it is used from the next start */
+    private fun refreshPage() {
+        val b = download(SRC + "?t=" + System.currentTimeMillis()) ?: return
+        if (!okPage(b)) return
+        try {
+            if (pageFile.exists() && pageFile.readBytes().contentEquals(b)) return
+            val tmp = File(filesDir, "index.new"); tmp.writeBytes(b); tmp.renameTo(pageFile)
+        } catch (e: Exception) {}
+    }
+
+    private fun download(url: String): ByteArray? = try {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = 10000; c.readTimeout = 20000
+        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124 Mobile Safari/537.36")
+        c.setRequestProperty("Cache-Control", "no-cache")
+        try { if (c.responseCode == 200) c.inputStream.use { it.readBytes() } else null } finally { c.disconnect() }
+    } catch (e: Exception) { null }
+
+    /** today's rate for 100 dollars from hatwan.co → page's window.__usd({buy,sell,at}) */
+    private fun fetchUsdNow() {
+        val b = download(HATWAN) ?: return
+        val nums = Regex("\\b1\\d{2},\\d{3}\\b").findAll(String(b, Charsets.UTF_8)).map { it.value.replace(",", "").toInt() }.take(2).toList()
+        if (nums.size < 2) return
+        val js = "window.__usd&&window.__usd({buy:${nums.min()},sell:${nums.max()},at:Date.now(),src:'hatwan.co'})"
+        runOnUiThread { web.evaluateJavascript(js, null) }
     }
 
     /** true = handled here (opened outside); false = let the WebView load it */
@@ -284,6 +341,9 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun fail(msg: String) { toast("پاشەکەوت نەکرا") }
+
+        @JavascriptInterface
+        fun fetchUsd() { Thread { fetchUsdNow() }.start() }
     }
 
     private fun saveFile(name: String, mime: String, bytes: ByteArray) {

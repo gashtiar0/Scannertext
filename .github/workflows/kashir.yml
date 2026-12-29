@@ -5,6 +5,7 @@ on:
     branches: [main, kashir-app]
     paths:
       - 'kashir/**'
+      - '!kashir/web/**'
       - '.github/workflows/kashir.yml'
   workflow_dispatch:
 
